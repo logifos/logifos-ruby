@@ -25,6 +25,12 @@ RSpec.describe "the installed gem" do
       "GEM_PATH" => ([gem_home] + Gem.path).join(File::PATH_SEPARATOR),
       "LOGIFOS_LIBRARY_PATH" => ENV.fetch("LOGIFOS_LIBRARY_PATH", nil)
     }
+    # Windows's RubyGems computes its config path from the profile
+    # variables; the stripped environment must carry them.
+    %w[HOME USERPROFILE HOMEDRIVE HOMEPATH APPDATA].each do |key|
+      value = ENV.fetch(key, nil)
+      environment[key] = value if value
+    end
     output, error, status = Open3.capture3(
       environment, RbConfig.ruby, *arguments,
       chdir: directory, unsetenv_others: true
