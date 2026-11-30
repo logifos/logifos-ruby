@@ -1,0 +1,59 @@
+---
+name: Perf Gate
+
+# Weekly wall-clock gate, not per-PR — shared runners are too noisy for
+# blocking checks. The baseline is the previous GREEN gate run (cache
+# save is skipped on regression, so a red run cannot poison its own
+# baseline). Median-of-5 renders at 25% tolerance against the bundled
+# engine's end-to-end parse+render path.
+
+on:
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oxidize-rb/actions/setup-ruby-and-rust@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+          cargo-cache: true
+
+      - name: Build the bundled engine
+        run: bundle exec rake compile
+
+      - name: Restore perf baseline
+        uses: actions/cache/restore@v4
+        with:
+          path: perf-baseline.json
+          key: perf-gate-${{ github.run_id }}
+          restore-keys: perf-gate-
+
+      - name: Run gate
+        run: |
+          if [ -f perf-baseline.json ]; then
+            bundle exec ruby benchmark/ci_gate.rb \
+              --baseline perf-baseline.json --save perf-new.json | tee gate-output.md
+          else
+            bundle exec ruby benchmark/ci_gate.rb --save perf-new.json | tee gate-output.md
+          fi
+
+      - name: Save baseline (green runs only)
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: perf-new.json
+          key: perf-gate-${{ github.run_id }}
+
+      - name: Summarize
+        if: always()
+        run: cat gate-output.md >> "$GITHUB_STEP_SUMMARY"

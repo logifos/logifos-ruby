@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = ["ext/logifos_cdylib"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"

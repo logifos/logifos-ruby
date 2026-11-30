@@ -1,0 +1,55 @@
+---
+name: Shipped artifact audit
+
+# Install the PUBLISHED gem from rubygems and run the installed-gem
+# smoke on every platform we ship: repo CI tests the checkout; this
+# tests the registry, where a release desync (wrong engine vendored,
+# partial platform publish, stale tarball) would otherwise be
+# invisible. Run after each release train completes. Fails loudly.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The published gem version to audit (default: latest)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            ruby: "3.4"
+          - os: ubuntu-22.04-arm
+            ruby: "3.4"
+          - os: macos-15
+            ruby: "3.4"
+          - os: macos-15-intel
+            ruby: "3.4"
+          - os: windows-2025
+            ruby: "3.4"
+          - os: windows-11-arm
+            ruby: "3.4"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+
+      - name: Install the published gem
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then
+            gem install logifos -v "${{ inputs.version }}" --verbose
+          else
+            gem install logifos --verbose
+          fi
+
+      - name: Smoke the installed gem
+        run: ruby -e "$(cat .github/scripts/test_installed_gem.rb)"

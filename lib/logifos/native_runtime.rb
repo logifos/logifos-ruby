@@ -14,9 +14,29 @@ module Logifos
 
     attr_reader :library
 
-    def initialize(library_path:, required_features: BUFFER_V1 | JSON_V1)
+    # The gem ships the engine cdylib per platform: cross-gem platform
+    # gems bake the artifact into lib/logifos, source-gem installs build
+    # the ext into rubygems' per-gem extensions directory. Both are
+    # discovered here; library_path keeps working for an external
+    # engine.
+    def self.bundled_library_path
+      pattern = "logifos_cdylib.{bundle,so,dylib,dll}"
+      root = File.expand_path("..", __dir__)
+      candidates = Dir.glob(File.join(root, "logifos", pattern))
+      # Source-gem installs build the ext into rubygems' extensions
+      # tree, a sibling of the gems/ directory.
+      if candidates.empty? && (specification = Gem.loaded_specs["logifos"])
+        candidates = Dir.glob(File.join(specification.base_dir, "extensions", "**", pattern))
+      end
+      raise LibraryError, "no bundled engine library in this gem" if candidates.empty?
+
+      File.absolute_path(candidates.first)
+    end
+
+    def initialize(library_path: nil, required_features: BUFFER_V1 | JSON_V1)
       required = required_features | BUFFER_V1 | JSON_V1
-      @library = NativeLibrary.new(library_path: library_path, required_features: required)
+      path = library_path || NativeRuntime.bundled_library_path
+      @library = NativeLibrary.new(library_path: path, required_features: required)
     end
 
     def request(message)

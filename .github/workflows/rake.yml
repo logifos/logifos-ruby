@@ -1,0 +1,99 @@
+---
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci-data:
+    runs-on: ubuntu-22.04
+    outputs:
+      result: ${{ steps.fetch.outputs.result }}
+    steps:
+      - id: fetch
+        uses: oxidize-rb/actions/fetch-ci-data@v1
+        with:
+          stable-ruby-versions: |
+            exclude: [head]
+
+  ci:
+    runs-on: ${{ matrix.os }}
+    needs: ci-data
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux x86_64 (cache only on 3.4)
+          - os: ubuntu-22.04
+            ruby: "3.2"
+            cargo-cache: "false"
+          - os: ubuntu-22.04
+            ruby: "3.3"
+            cargo-cache: "false"
+          - os: ubuntu-22.04
+            ruby: "3.4"
+            cargo-cache: true
+          - os: ubuntu-22.04
+            ruby: "4.0"
+            cargo-cache: "false"
+
+          # Linux ARM64
+          - os: ubuntu-22.04-arm
+            ruby: "3.2"
+            cargo-cache: "false"
+          - os: ubuntu-22.04-arm
+            ruby: "4.0"
+            cargo-cache: "false"
+
+          # macOS Apple Silicon
+          - os: macos-15
+            ruby: "3.4"
+            cargo-cache: "false"
+
+          # macOS Intel
+          - os: macos-15-intel
+            ruby: "3.4"
+            cargo-cache: "false"
+
+          # Windows x64
+          - os: windows-2025
+            ruby: "3.4"
+            cargo-cache: "false"
+
+          # Windows ARM64
+          - os: windows-11-arm
+            ruby: "3.4"
+            cargo-cache: "false"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oxidize-rb/actions/setup-ruby-and-rust@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+          cargo-cache: ${{ matrix.cargo-cache }}
+          # The ext's own resolved lockfile froze engine versions across
+          # lock rides, serving stale extensions that masked failures.
+          cache-version: v2
+
+      - name: Compile the engine ext
+        run: bundle exec rake compile
+
+      - name: Ruby lint
+        if: matrix.ruby == '3.4' && matrix.os == 'ubuntu-22.04'
+        run: bundle exec rubocop
+
+      - name: Documentation lint
+        if: matrix.ruby == '3.4' && matrix.os == 'ubuntu-22.04'
+        run: bundle exec rake docs:lint
+
+      - name: Run ruby tests
+        run: bundle exec rspec spec/ --format progress

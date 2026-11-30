@@ -1,0 +1,52 @@
+---
+name: Boundary fuzz
+
+# Daily boundary fuzz through the BUNDLED engine: mutations of real
+# MathML and envelope shapes must always answer with an ok result or a
+# typed refusal — never a crash. The engine's own fuzz gate lives in
+# logifos-rs CI; this one exercises the gem's Fiddle tier, which is the
+# surface a Ruby consumer actually drives.
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+    inputs:
+      iterations:
+        description: 'Mutations per seed family'
+        required: false
+        default: '512'
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    env:
+      FUZZ_ITERATIONS: ${{ github.event.inputs.iterations || '512' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oxidize-rb/actions/setup-ruby-and-rust@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+          cargo-cache: true
+
+      - name: Build the bundled engine
+        run: bundle exec rake compile
+
+      - name: Run the boundary fuzz
+        run: bundle exec ruby spec/fuzz/boundary_fuzz.rb | tee fuzz.log
+
+      - name: Summarize
+        if: always()
+        run: |
+          {
+            echo '### Boundary fuzz through the bundled engine'
+            echo '```'
+            tail -5 fuzz.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

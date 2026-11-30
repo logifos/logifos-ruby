@@ -4,6 +4,10 @@ require "rspec/core/rake_task"
 
 RSpec::Core::RakeTask.new(:spec)
 
+# The engine build rides rakelib/compile.rake: rake compile (and the
+# native / gem:native:* tasks rake-compiler derives for the cross-gem
+# matrix) build the vendored cdylib ext.
+
 namespace :docs do
   desc "Check documentation for trailing whitespace and final newlines"
   task :lint do
@@ -20,4 +24,4 @@ namespace :docs do
   end
 end
 
-task default: :spec
+task default: %i[compile spec]

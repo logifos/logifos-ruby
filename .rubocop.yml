@@ -29,6 +29,26 @@ RSpec/SpecFilePathFormat:
   Exclude:
     - spec/render_spec.rb
 
+# The benchmark and fuzz drivers are scripts, not library code: their
+# format strings are hand-aligned tables and the mutator is the whole file.
+Style/FormatStringToken:
+  Exclude:
+    - benchmark/**/*
+    - spec/fuzz/**/*
+Style/Documentation:
+  Exclude:
+    - spec/**/*
+Metrics/AbcSize:
+  Exclude:
+    - spec/fuzz/**/*
+Metrics/CyclomaticComplexity:
+  Exclude:
+    - spec/fuzz/**/*
+
+RSpec/Output:
+  Exclude:
+    - spec/fuzz/**/*
+
 # The package integration fixture builds and installs once per group, shares
 # immutable package facts and checks the installed gem in child processes.
 Lint/ConstantDefinitionInBlock:
@@ -38,6 +58,7 @@ Lint/ConstantDefinitionInBlock:
 Metrics/MethodLength:
   Exclude:
     - spec/package_smoke_spec.rb
+    - spec/fuzz/**/*
 
 RSpec/BeforeAfterAll:
   Exclude:
