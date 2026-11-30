@@ -4,6 +4,6 @@ require "logifos"
 
 RSpec.describe Logifos do
   it "requires an explicit library and external contract" do
-    expect { described_class.render({}) }.to raise_error(ArgumentError, /library_path/)
+    expect { described_class.render({}) }.to raise_error(ArgumentError, /formula_contract/)
   end
 end

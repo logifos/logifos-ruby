@@ -1,0 +1,379 @@
+---
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump_type:
+        description: "Version bump type (use 'skip' to release existing version)"
+        required: true
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+          - pre
+          - rc
+          - beta
+          - alpha
+          - custom
+          - skip
+        default: "patch"
+      custom_version:
+        description: "Custom version (only used when bump_type is 'custom', e.g., 1.1.0, 1.1.0.rc.1)"
+        required: false
+        type: string
+      draft:
+        description: "Create as draft release"
+        required: false
+        type: boolean
+        default: false
+  # Auto-release: a version bump landing on main IS the release
+  # decision — ship it. Releases go through dispatch or this trigger.
+  push:
+    branches:
+      - main
+    paths:
+      - "lib/logifos/version.rb"
+
+# ONE release at a time — fixed group so a push-triggered run and a
+# manual dispatch serialize, and a duplicate QUEUES behind an in-flight
+# publish instead of cancelling it.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  id-token: write
+  pull-requests: write
+
+jobs:
+  # Version management job
+  prepare-version:
+    name: Prepare version
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      sha: ${{ steps.version.outputs.sha }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - name: Install gem-release
+        run: gem install gem-release
+
+      - name: Determine and bump version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          current="$(ruby -e 'print Gem::Specification::DEFAULT_SPEC_PATTERN' >/dev/null 2>&1; ruby -rrubygems -e 'puts nil' >/dev/null 2>&1; ruby -e 'load "lib/logifos/version.rb"; print Logifos::VERSION')"
+          echo "current version: $current"
+
+          if [ "${{ inputs.bump_type }}" = "" ]; then
+            # Push trigger: only release when the commit actually moved the
+            # version file, and never release a version already tagged.
+            if git diff --quiet HEAD~1 HEAD -- lib/logifos/version.rb; then
+              echo "version file untouched by this push; not a release"
+              echo "release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if git rev-parse "v${current}" >/dev/null 2>&1 || git ls-remote --tags origin "v${current}" | grep -q "v${current}"; then
+              echo "v${current} already tagged; not a release"
+              echo "release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "version=${current}" >> "$GITHUB_OUTPUT"
+            echo "tag=v${current}" >> "$GITHUB_OUTPUT"
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          bump="${{ inputs.bump_type }}"
+          custom="${{ inputs.custom_version }}"
+          if [ "$bump" = "skip" ]; then
+            next="$current"
+          elif [ "$bump" = "custom" ]; then
+            [ -n "$custom" ] || { echo "custom bump needs custom_version"; exit 1; }
+            next="$custom"
+          else
+            next=$(gem bump --version "$bump" --no-commit --quiet >/dev/null 2>&1 && ruby -e 'load "lib/logifos/version.rb"; print Logifos::VERSION')
+            [ -n "$next" ] || { echo "gem bump failed"; exit 1; }
+          fi
+
+          echo "release version: ${next}"
+          git config user.name "logifos-ci"
+          git config user.email "ci@logifos.org"
+          ruby -e '
+            source = File.read("lib/logifos/version.rb")
+            source.sub!(/VERSION = .*/, "VERSION = %q(#{ARGV[0]})")
+            File.write("lib/logifos/version.rb", source)
+          ' "$next"
+          git add lib/logifos/version.rb
+          git commit -m "Release ${next}"
+          git push origin "HEAD:main" 2>/dev/null || { echo "::error::cannot push the version commit to main (branch protection)"; exit 1; }
+          sha="$(git rev-parse HEAD)"
+          echo "release=true" >> "$GITHUB_OUTPUT"
+          echo "version=${next}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${next}" >> "$GITHUB_OUTPUT"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
+  # Platform data for the cross-gem matrix
+  ci-data:
+    runs-on: ubuntu-22.04
+    needs: prepare-version
+    if: needs.prepare-version.outputs.release == 'true'
+    outputs:
+      result: ${{ steps.fetch.outputs.result }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-version.outputs.sha }}
+
+      # The cross-gem build runs plain `cargo rustc`, which re-resolves
+      # and rewrites the lock whenever the ext manifest's floor outpaces
+      # the committed lock. Fail early instead of silently floating the
+      # shipped engine.
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Assert the ext lock is consistent with the manifests
+        run: cargo metadata --locked --manifest-path ext/logifos_cdylib/Cargo.toml --format-version 1 > /dev/null
+
+      - id: fetch
+        uses: oxidize-rb/actions/fetch-ci-data@v1
+        with:
+          supported-ruby-platforms: |
+            exclude: [x64-mingw32]
+          stable-ruby-versions: |
+            only: [3.2, 3.3, 3.4, 4.0]
+
+  build:
+    name: Build native gems
+    needs: [prepare-version, ci-data]
+    if: needs.prepare-version.outputs.release == 'true'
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby-platform: ${{ fromJSON(needs.ci-data.outputs.result).supported-ruby-platforms }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-version.outputs.sha }}
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - uses: oxidize-rb/actions/cross-gem@v1
+        id: cross-gem
+        with:
+          platform: ${{ matrix.ruby-platform }}
+          ruby-versions: "3.2,3.3,3.4,4.0"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cross-gem-${{ matrix.ruby-platform }}
+          path: pkg/*-${{ matrix.ruby-platform }}.gem
+          if-no-files-found: error
+
+  # Ruby >= 3.2 (our floor) never shipped a legacy-MinGW build: the
+  # newest x64-mingw32 Ruby is 3.0, which cannot run logifos at all.
+  # A native x64-mingw32 gem is therefore unbuildable; we publish a
+  # lib-only platform stub so the platform matrix on RubyGems is
+  # complete for resolvers. It installs clean and requires an explicit
+  # library_path.
+  stub-x64-mingw32:
+    name: Build stub gem (x64-mingw32)
+    needs: prepare-version
+    if: needs.prepare-version.outputs.release == 'true'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-version.outputs.sha }}
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - name: Build lib-only platform stub
+        run: |
+          ruby build_mingw32_stub.rb
+          mkdir -p pkg
+          mv logifos-*-x64-mingw32.gem pkg/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cross-gem-x64-mingw32
+          path: pkg/*-x64-mingw32.gem
+          if-no-files-found: error
+
+  smoke-linux:
+    name: Smoke test Linux x86_64
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross-gem-x86_64-linux
+          path: pkg/
+
+      - name: Install and test gem
+        run: |
+          gem install pkg/logifos-*.gem --verbose
+          ruby -e 'require "logifos"; rt = Logifos::NativeRuntime.new; puts "engine #{rt.library.engine_version}"'
+
+  smoke-linux-arm:
+    name: Smoke test Linux ARM64
+    needs: build
+    runs-on: ubuntu-22.04-arm
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross-gem-aarch64-linux
+          path: pkg/
+
+      - name: Install and test gem
+        run: |
+          gem install pkg/logifos-*.gem --verbose
+          ruby -e 'require "logifos"; rt = Logifos::NativeRuntime.new; puts "engine #{rt.library.engine_version}"'
+
+  smoke-macos-arm:
+    name: Smoke test macOS ARM64
+    needs: build
+    runs-on: macos-15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross-gem-arm64-darwin
+          path: pkg/
+
+      - name: Install and test gem
+        run: |
+          gem install pkg/logifos-*.gem --verbose
+          ruby -e 'require "logifos"; rt = Logifos::NativeRuntime.new; puts "engine #{rt.library.engine_version}"'
+
+  smoke-macos-intel:
+    name: Smoke test macOS x86_64
+    needs: build
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross-gem-x86_64-darwin
+          path: pkg/
+
+      - name: Install and test gem
+        run: |
+          gem install pkg/logifos-*.gem --verbose
+          ruby -e 'require "logifos"; rt = Logifos::NativeRuntime.new; puts "engine #{rt.library.engine_version}"'
+
+  smoke-windows:
+    name: Smoke test Windows x64
+    needs: build
+    runs-on: windows-2025
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross-gem-x64-mingw-ucrt
+          path: pkg/
+
+      - name: Install and test gem
+        shell: pwsh
+        run: |
+          gem install (Get-Item pkg/logifos-*.gem).FullName --verbose
+          ruby -e 'require "logifos"; rt = Logifos::NativeRuntime.new; puts "engine #{rt.library.engine_version}"'
+
+  smoke-windows-arm:
+    name: Smoke test Windows ARM64
+    needs: build
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross-gem-aarch64-mingw-ucrt
+          path: pkg/
+
+      - name: Install and test gem
+        shell: pwsh
+        run: |
+          gem install (Get-Item pkg/logifos-*.gem).FullName --verbose
+          ruby -e 'require "logifos"; rt = Logifos::NativeRuntime.new; puts "engine #{rt.library.engine_version}"'
+
+  release:
+    name: Release
+    needs: [prepare-version, build, stub-x64-mingw32, smoke-linux, smoke-linux-arm, smoke-macos-arm, smoke-macos-intel, smoke-windows, smoke-windows-arm]
+    if: needs.prepare-version.outputs.release == 'true'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-version.outputs.sha }}
+          fetch-depth: 0
+
+      - uses: oxidize-rb/actions/setup-ruby-and-rust@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+          cargo-cache: true
+          cache-version: v2
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cross-gem-*
+          merge-multiple: true
+          path: pkg/
+
+      - name: Package source gem
+        run: bundle exec rake gem
+
+      - name: List built gems
+        run: ls -la pkg/
+
+      - name: Configure RubyGems credentials for Trusted Publishing
+        uses: rubygems/configure-rubygems-credentials@main
+
+      - name: Push Gem
+        working-directory: pkg/
+        run: |
+          set +e
+          echo "Using trusted publishing..."
+          final_exit=0
+          for i in *.gem; do
+            if [ -f "$i" ]; then
+              echo "Pushing $i..."
+              gem push "$i" 2>&1 | tee push.out
+              gemerr=${PIPESTATUS[0]}
+              if [ "$gemerr" -ne 0 ]; then
+                if ! grep -q "Repushing of gem" push.out; then
+                  echo "::error::Failed to push $i (exit code: $gemerr)"
+                  final_exit=$gemerr
+                else
+                  echo "Gem already pushed, continuing..."
+                fi
+              fi
+            fi
+          done
+          exit $final_exit
+
+      - name: Create GitHub release
+        uses: ncipollo/release-action@v1
+        with:
+          tag: ${{ needs.prepare-version.outputs.tag }}
+          allowUpdates: true
+          generateReleaseNotes: true
+          draft: ${{ inputs.draft == true || inputs.draft == 'true' }}
+          omitBodyDuringUpdate: true
+          omitNameDuringUpdate: true
+          omitPrereleaseDuringUpdate: true
+          skipIfReleaseExists: true
+          prerelease: ${{ contains(needs.prepare-version.outputs.version, 'rc') || contains(needs.prepare-version.outputs.version, 'pre') || contains(needs.prepare-version.outputs.version, 'beta') || contains(needs.prepare-version.outputs.version, 'alpha') }}

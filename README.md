@@ -1,32 +1,35 @@
 # logifos-ruby
 
-logifos-ruby connects Ruby to the Logifos Rust engine through its portable native
-ABI. It is unreleased. Native transport and negotiation work; layout, SVG
-rendering and PNG conversion remain unavailable.
+logifos-ruby connects Ruby to the bundled Logifos Rust engine through its
+portable native ABI. Native transport, negotiation, and end-to-end SVG
+rendering work; PNG conversion remains unavailable.
 
-## Native runtime
+## Bundled engine
 
-Ruby 3.2 or later, the `ffi` and `json` gems, and an explicitly selected matching
-shared library are required. The gem does not bundle, download or discover an
-engine. No alternative rendering engine or automatic fallback is provided.
+The platform gems vendor the engine cdylib per platform (cross-gem built and
+smoke-tested by the release train), so a plain install works with no setup:
 
 ```ruby
 require "logifos"
 
-runtime = Logifos::NativeRuntime.new(
-  library_path: ENV.fetch("LOGIFOS_LIBRARY_PATH")
-)
+runtime = Logifos::NativeRuntime.new
 capabilities = runtime.negotiate
-puts capabilities.fetch("implemented_operations") # Currently empty.
+puts capabilities.fetch("implemented_operations")
 puts runtime.library.engine_version
 ```
 
-`library_path` must be an absolute path to a readable library. Each runtime binds
-its own library context and checks ABI 1, schema 1, and the buffer/JSON feature
-bits before requests. Unknown feature bits are ignored. The package version is
-independent of these wire versions. Set `required_features:` to demand additional
-feature bits, such as `Logifos::NativeRuntime::RENDER`; the current core refuses
-that requirement because it does not advertise rendering.
+Fonts stay caller-side: pass the OpenType MATH faces per call
+(`options: { fallback_order:, fonts: }`). Building the source gem (the ruby
+platform) requires Rust — rustc at least the engine's MSRV — and the `rb_sys`
+gem, which the gem declares as a dependency; a prebuilt Rust toolchain is not
+needed for platform gems.
+
+`library_path:` still selects an external engine explicitly (absolute path to a
+readable library). Each runtime binds its own library context and checks ABI 1,
+schema 1, and the buffer/JSON feature bits before requests. Unknown feature
+bits are ignored. The package version is independent of these wire versions.
+Set `required_features:` to demand additional feature bits, such as
+`Logifos::NativeRuntime::RENDER`.
 
 `runtime.request(hash)` serializes an explicit wire request;
 `runtime.request_bytes(string)` sends exactly the supplied JSON bytes, including

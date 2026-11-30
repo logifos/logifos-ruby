@@ -11,6 +11,8 @@ RSpec.describe "the installed gem" do
   PACKAGE_FILES = %w[
     HISTORY.txt LICENSE.txt README.md lib/logifos.rb lib/logifos/errors.rb
     lib/logifos/native_library.rb lib/logifos/native_runtime.rb lib/logifos/response.rb lib/logifos/version.rb
+    ext/logifos_cdylib/Cargo.toml ext/logifos_cdylib/Cargo.lock
+    ext/logifos_cdylib/extconf.rb ext/logifos_cdylib/src/lib.rs
   ].freeze
   LICENSE_SHA256 =
     "2d0f8a412f45f64d0e2bba4f9592907371613f219fe01f2e7a88c0381a672d07"
@@ -60,13 +62,13 @@ RSpec.describe "the installed gem" do
     expect(@package.contents.sort).to eq(PACKAGE_FILES.sort)
   end
 
-  it "retains the package identity, Ruby minimum and pure Ruby boundary" do
+  it "retains the package identity, Ruby minimum and bundled engine boundary" do
     expect(@specification.name).to eq("logifos")
     expect(@specification.version.to_s).to eq("0.1.0")
     expect(@specification.required_ruby_version.to_s).to eq(">= 3.2.0")
     expect(@specification.licenses).to eq(["MIT"])
-    expect(@specification.extensions).to be_empty
-    expect(@specification.runtime_dependencies.map(&:name).sort).to eq(%w[ffi json])
+    expect(@specification.extensions).to eq(["ext/logifos_cdylib/extconf.rb"])
+    expect(@specification.runtime_dependencies.map(&:name).sort).to eq(%w[ffi json rb_sys])
   end
 
   it "installs the unchanged MIT notice" do
@@ -79,28 +81,35 @@ RSpec.describe "the installed gem" do
       require "logifos"
       specification = Gem.loaded_specs.fetch("logifos")
       expected = File.join(ENV.fetch("GEM_HOME"), "gems", specification.full_name)
-      abort "loaded a different gem" unless specification.full_gem_path == expected
+      # macOS symlinks /var to /private/var; compare the real paths.
+      abort "loaded #{specification.full_gem_path}, expected #{expected}" unless File.realpath(specification.full_gem_path) == File.realpath(expected)
       loaded = $LOADED_FEATURES.find { |path| path.end_with?("/lib/logifos.rb") }
-      abort "loaded source outside the installed gem" unless loaded == File.join(expected, "lib/logifos.rb")
+      abort "loaded source outside the installed gem" unless loaded && File.realpath(loaded) == File.realpath(File.join(expected, "lib/logifos.rb"))
       abort "version mismatch" unless Logifos::VERSION == specification.version.to_s
       puts Logifos::VERSION
     RUBY
     expect(output.strip).to eq("0.1.0")
   end
 
-  it "requires an explicit native library from the installed gem" do
+  it "refuses typed from the installed gem without a usable engine" do
+    # The sandbox install skips dependency resolution, so the engine ext
+    # does not build there: the gem must still refuse typed — either the
+    # missing-engine LibraryError or the engine's own typed code.
     output = run_ruby("-e", <<~'RUBY', directory: @consumer, gem_home: @gem_home)
       require "logifos"
       begin
-        Logifos.render({})
-      rescue ArgumentError => error
-        abort "unexpected failure" unless error.message.include?("library_path")
-        puts "explicit library required"
+        Logifos.render({}, formula_contract: {})
+      rescue Logifos::EngineError => error
+        abort "unclassified refusal" if error.code.to_s.empty?
+        puts "typed refusal: #{error.code}"
+      rescue Logifos::LibraryError => error
+        abort "unexpected message" unless error.message.include?("no bundled engine")
+        puts "typed refusal: no engine"
       else
         abort "unexpected render"
       end
     RUBY
-    expect(output.strip).to eq("explicit library required")
+    expect(output.strip).to start_with("typed refusal:")
   end
 
   it "runs native transport cases from the installed gem outside the checkout" do

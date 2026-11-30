@@ -1,1 +1,10 @@
 /coverage
+lib/logifos/logifos_cdylib.bundle
+lib/logifos/logifos_cdylib.so
+lib/logifos/logifos_cdylib.dylib
+lib/logifos/logifos_cdylib.dll
+lib/logifos/native/
+ext/logifos_cdylib/target/
+Gemfile.lock
+target/
+tmp/
