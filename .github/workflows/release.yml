@@ -112,17 +112,28 @@ jobs:
           fi
 
           echo "release version: ${next}"
-          git config user.name "logifos-ci"
-          git config user.email "ci@logifos.org"
-          ruby -e '
-            source = File.read("lib/logifos/version.rb")
-            source.sub!(/VERSION = .*/, "VERSION = %q(#{ARGV[0]})")
-            File.write("lib/logifos/version.rb", source)
-          ' "$next"
-          git add lib/logifos/version.rb
-          git commit -m "Release ${next}"
-          git push origin "HEAD:main" 2>/dev/null || { echo "::error::cannot push the version commit to main (branch protection)"; exit 1; }
-          sha="$(git rev-parse HEAD)"
+          if [ "$next" != "$current" ]; then
+            # A version change needs a commit on main; branch protection
+            # blocks the workflow's direct push, so this leg needs the
+            # release-PR rework or a bypass grant for the platform actor.
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            ruby -e '
+              source = File.read("lib/logifos/version.rb")
+              source.sub!(/VERSION = .*/, "VERSION = %q(#{ARGV[0]})")
+              File.write("lib/logifos/version.rb", source)
+            ' "$next"
+            git add lib/logifos/version.rb
+            git commit -m "Release ${next}"
+            git push origin "HEAD:main" 2>/dev/null || { echo "::error::cannot push the version commit to main (branch protection)"; exit 1; }
+            sha="$(git rev-parse HEAD)"
+          else
+            # Same-version release: main already carries the declared
+            # version — nothing to commit, build and publish from its sha.
+            # (The old flow still rewrote the file, so even skip produced a
+            # quoting-only diff whose push protection refused.)
+            sha="$(git rev-parse HEAD)"
+          fi
           echo "release=true" >> "$GITHUB_OUTPUT"
           echo "version=${next}" >> "$GITHUB_OUTPUT"
           echo "tag=v${next}" >> "$GITHUB_OUTPUT"
