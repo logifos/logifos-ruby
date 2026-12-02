@@ -113,9 +113,11 @@ jobs:
 
           echo "release version: ${next}"
           if [ "$next" != "$current" ]; then
-            # A version change needs a commit on main; branch protection
-            # blocks the workflow's direct push, so this leg needs the
-            # release-PR rework or a bypass grant for the platform actor.
+            # A version change ships through the release-PR pattern (the
+            # plurimath/metanorma-ci flow): the version commit lands via a
+            # reviewed PR, and its merge fires this workflow's push
+            # trigger — the version-file move IS the release decision.
+            # Branch protection stays intact; no direct main pushes.
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
             ruby -e '
@@ -124,20 +126,27 @@ jobs:
               File.write("lib/logifos/version.rb", source)
             ' "$next"
             git add lib/logifos/version.rb
-            git commit -m "Release ${next}"
-            git push origin "HEAD:main" 2>/dev/null || { echo "::error::cannot push the version commit to main (branch protection)"; exit 1; }
-            sha="$(git rev-parse HEAD)"
+            git commit -m "Bump version to ${next}"
+            branch="release/v${next}"
+            git push origin "HEAD:${branch}"
+            gh pr create --head "$branch" --base main \
+              --title "Release ${next}" \
+              --body "The ${bump} release train: merging this ships ${next} — the version-file move on main triggers the build-and-publish run."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "release_pr=${branch}" >> "$GITHUB_OUTPUT"
+            exit 0
           else
             # Same-version release: main already carries the declared
             # version — nothing to commit, build and publish from its sha.
             # (The old flow still rewrote the file, so even skip produced a
             # quoting-only diff whose push protection refused.)
             sha="$(git rev-parse HEAD)"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "version=${next}" >> "$GITHUB_OUTPUT"
+            echo "tag=v${next}" >> "$GITHUB_OUTPUT"
+            echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          echo "release=true" >> "$GITHUB_OUTPUT"
-          echo "version=${next}" >> "$GITHUB_OUTPUT"
-          echo "tag=v${next}" >> "$GITHUB_OUTPUT"
-          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
 
   # Platform data for the cross-gem matrix
   ci-data:
