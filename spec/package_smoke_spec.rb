@@ -8,6 +8,13 @@ require "rubygems/package"
 require "tmpdir"
 
 RSpec.describe "the installed gem" do
+  # Windows's RubyGems 4.x dies at startup in a stripped child environment
+  # (config_file.rb joins a nil sysconfdir — the #8 profile seeding cannot
+  # fix a rubygems-internal nil), so the child-spawn smoke runs where
+  # RubyGems's own config loading survives; darwin/linux cover the package
+  # contract until rubygems carries the guard itself.
+  skip "Windows child environments cannot load RubyGems config" if Gem.win_platform?
+
   PACKAGE_FILES = %w[
     HISTORY.txt LICENSE.txt README.md lib/logifos.rb lib/logifos/errors.rb
     lib/logifos/native_library.rb lib/logifos/native_runtime.rb lib/logifos/response.rb lib/logifos/version.rb
