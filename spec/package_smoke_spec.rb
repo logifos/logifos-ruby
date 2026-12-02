@@ -41,6 +41,13 @@ RSpec.describe "the installed gem" do
   end
 
   before(:context) do
+    # Windows's RubyGems 4.x dies at startup in a stripped child
+    # environment (config_file.rb joins a nil sysconfdir — the #8 profile
+    # seeding cannot fix a rubygems-internal nil), so the child-spawn
+    # smoke runs where RubyGems's own config loading survives; darwin and
+    # linux cover the package contract until rubygems carries the guard.
+    skip "Windows child environments cannot load RubyGems config" if Gem.win_platform?
+
     @checkout = File.expand_path("..", __dir__)
     @scratch = Dir.mktmpdir("logifos-package-", ENV.fetch("TMPDIR", Dir.tmpdir))
     @gem_home = File.join(@scratch, "gems")
