@@ -1,18 +1,33 @@
-Unreleased
+== Logifos 0.1.0
 
-* Connect explicit native library contexts to the versioned buffer ABI.
-* Transport per-call requests, options and caller font bytes with typed errors.
-* Keep rendering unavailable through the core's structured refusal.
+First release: Ruby connects to the bundled logifos engine.
 
-No version has been released. The 0.1.0 version constant identifies the bootstrap.
+* Platform gems carry the engine in two tiers: the MRI extension
+  (lib/logifos/<ruby version>/logifos_native), bound through magnus, and the
+  portable engine cdylib (lib/logifos/native/), which the ffi tier loads when
+  the extension is absent (TruffleRuby, an MRI whose extension did not build).
+  A source gem install compiles the extension.
+* `Logifos::NativeRuntime.new` picks the extension when it loaded and the cdylib
+  otherwise, with no setup. `library_path:` still selects an external engine,
+  and `LOGIFOS_FFI_LIB` names a cdylib for the ffi tier.
+* Each runtime binds its own library context and checks ABI 1, schema 1 and the
+  buffer/JSON feature bits before requests. Responses are copied by their exact
+  lengths and freed once through the library that allocated them.
+* `negotiate` reports the implemented operations. A MathML `parse` request
+  returns the wire model and the Formula contract; `render` returns the SVG
+  document for a model rendered with the fonts of the call.
+  `render_mathml` parses a MathML document and renders it under the contract
+  the parse returned.
+* Fonts are caller-side and belong to each call: `Logifos::NativeRuntime.font`
+  encodes caller-owned bytes for `options: { fallback_order:, fonts: }`. The
+  wrapper reads no host fonts and keeps no font state.
+* Core refusals raise `Logifos::EngineError` with `code`, `path` and `stage`.
+  Loading, compatibility, transport and protocol failures raise
+  `LibraryError`, `CompatibilityError`, `TransportError` and `ProtocolError`.
+* The MRI extension is declared Ractor-safe: a request is bytes in, bytes out
+  through per-call owned buffers, and the engine keeps no mutable global state.
+* The release train builds every platform gem with both tiers, asserts that
+  they ride the gem, and installs and exercises the gem on six platforms before
+  publishing.
 
-Initially added the Ruby gem skeleton and installed-package checks. At that
-stage, rendering raised NotImplementedError and native runtime integration
-was still planned.
-
-Added Ruby lint rules, development tooling and documentation whitespace checks
-to continuous integration.
-
-Documented the current implementation limits, locally verified development
-commands, planned runtime roles and release policy. No migrations exist yet
-because there is no released version to migrate from.
+No migrations exist: no earlier version was released.

@@ -1,8 +1,8 @@
 # logifos-ruby
 
-logifos-ruby connects Ruby to the bundled Logifos Rust engine through its
-portable native ABI. Native transport, negotiation, and end-to-end SVG
-rendering work; PNG conversion remains unavailable.
+logifos-ruby connects Ruby to the bundled logifos Rust engine. Native
+transport, negotiation, MathML parsing and SVG rendering with the fonts of
+each call work through it; PNG output remains unavailable.
 
 ## Bundled engine
 
@@ -23,6 +23,9 @@ capabilities = runtime.negotiate
 puts capabilities.fetch("implemented_operations")
 puts runtime.library.engine_version
 ```
+
+The extension is declared Ractor-safe: a request hands Ruby its response
+bytes and retains nothing between calls.
 
 Fonts stay caller-side: pass the OpenType MATH faces per call
 (`options: { fallback_order:, fonts: }`). Building the source gem (the ruby
@@ -48,14 +51,26 @@ No native buffer escapes to the caller.
 ## Rendering and per-call fonts
 
 `runtime.render(formula, formula_contract:, format: :svg, options: {})` sends a
-render request to the same core. The contract identity must come from the
-caller's pinned Formula schema; the wrapper does not invent one. The current
-core returns a typed `NOT_IMPLEMENTED` refusal for a well-formed SVG request.
-It returns `UNSUPPORTED_OUTPUT` for PNG. No successful SVG bytes or metrics are
-available yet. A MathML parse request likewise receives `NOT_IMPLEMENTED`.
+render request to the same core and returns the result hash, which holds the
+`svg` document. The contract identity must come from a parse the caller made
+or from the caller's pinned Formula schema; the wrapper does not invent one. A
+render without fonts refuses typed with `MISSING_FONT` at `/options/fonts`, and
+PNG refuses with `UNSUPPORTED_OUTPUT`.
 
-`Logifos.render` accepts the same arguments plus the required `library_path:`
-keyword. Retain a `NativeRuntime` for repeated calls.
+`runtime.render_mathml(mathml, fonts:, format: :svg, options: {})` parses a
+MathML document and renders the model under the contract the parse returned,
+so the model and the contract always agree. Invalid MathML raises
+`Logifos::EngineError` (`INVALID_SOURCE`; `TRANSFORM_FAILED` when the syntax
+parses but does not transform):
+
+```ruby
+fonts = [Logifos::NativeRuntime.font(id: "stix", bytes: File.binread(font_path))]
+result = runtime.render_mathml("<math><mi>x</mi></math>", fonts: fonts)
+puts result.fetch("svg")
+```
+
+`Logifos.render` accepts the render arguments plus `library_path:` for an
+external engine. Retain a `NativeRuntime` for repeated calls.
 
 Fonts and options belong to each call. To encode caller-owned bytes:
 
@@ -64,12 +79,14 @@ font = Logifos::NativeRuntime.font(id: "Primary", bytes: supplied_bytes, face_in
 options = { fonts: [font], fallback_order: ["Primary"], font_size_px: 18 }
 ```
 
-The helper computes SHA-256 and canonical base64 without validating font data.
-Pass the options to `render(..., options: options)` or another wire request.
-The current core refuses nonempty font resources with `NOT_IMPLEMENTED` at
-`/options/fonts`; it does not yet validate fonts. No host fonts, resource paths,
-global font mutation or implicit defaults are used by the wrapper. Caller
-options are serialized without mutation and do not affect later calls.
+The helper computes SHA-256 and canonical base64 without validating font data;
+the core reads each font when it renders and refuses typed when it cannot
+(`INVALID_FONT`, `FONT_HASH_MISMATCH`) or when no font in the fallback order
+carries a glyph the formula needs (`MISSING_GLYPH`). Pass the options to
+`render(..., options: options)` or another wire request. No host fonts,
+resource paths, global font mutation or implicit defaults are used by the
+wrapper. Caller options are serialized without mutation and do not affect
+later calls.
 
 Core refusals raise `Logifos::EngineError`, preserving `code`, `path`, `stage`
 and the diagnostic message. Library loading raises `LibraryError`; version or
@@ -82,31 +99,32 @@ be rescued normally. Diagnostic messages are not stable API strings.
 
 ```sh
 bundle install
-bundle exec rspec spec/render_spec.rb spec/logifos spec/package_smoke_spec.rb
+bundle exec rake compile
+bundle exec rspec spec/render_spec.rb spec/logifos
 bundle exec rubocop
-bundle exec rake docs:lint
 ```
 
-Set `LOGIFOS_LIBRARY_PATH` to the absolute path of a matching native candidate to
-run native integration cases. Without it, those cases are explicitly skipped;
-unit and package checks still run. The package checks build and install a gem
-in temporary storage, load it outside the checkout, and repeat the native cases
-against the installed package when a library is supplied. Development dependencies
-must already be installed; package installation is offline and reuses them.
-The native cases cover negotiation, UTF-8 byte limits, binary font transport,
-bad input, typed refusals, independent contexts and repeated allocation/free.
-They establish transport behavior, not rendering correctness or platform support.
+`bundle exec rake compile` builds the MRI extension for the running Ruby and
+needs a Rust toolchain. Set `LOGIFOS_LIBRARY_PATH` to the absolute path of a
+matching native library to run the native cases, and `LOGIFOS_FONT` to an
+OpenType MATH face for the end-to-end MathML render. Without them, those cases
+are explicitly skipped and the unit checks still run. The native cases cover
+negotiation, UTF-8 byte limits, binary font transport, bad input, typed
+refusals, independent contexts and repeated allocation/free.
 
-Bundler creates a local `Gemfile.lock`. Do not commit it. The gem builds no native
-extension, and there is no publishing automation.
+`spec/package_smoke_spec.rb` builds the source gem, installs it into temporary
+storage and compiles the extension there, so it needs a Rust toolchain and is
+left to continuous integration.
+
+Bundler creates a local `Gemfile.lock`; it is not committed.
 
 ## Releases and migrations
 
-No version has been released. `Logifos::VERSION` is `0.1.0`; it is not a release
-announcement. Changes are recorded under Unreleased in [HISTORY.txt](HISTORY.txt).
-The earlier placeholder render entry now requires an explicit library path and
-Formula contract and raises structured runtime errors through the native ABI.
-There are no release-to-release migrations yet.
+0.1.0 is the first release; its changes are recorded in [HISTORY.txt](HISTORY.txt).
+Platform gems come only from the cross-gem train (`gem-build.yml` on push and
+`release.yml` by dispatch), which asserts that both engine tiers ride every
+platform gem and installs the gem on six platforms before publishing. There
+are no migrations: no earlier version was released.
 
 ## License
 
