@@ -14,7 +14,12 @@ capabilities = runtime.negotiate
 abort "smoke: negotiate did not advertise the parse op" unless capabilities["implemented_operations"].include?("parse")
 abort "smoke: negotiate did not advertise the render op" unless capabilities["implemented_operations"].include?("render")
 
-parsed = runtime.request(runtime.send(:parse_envelope, "<math><mi>x</mi><mo>+</mo><mn>1</mn></math>"))
+# The explicit v1 wire request for a MathML parse; every request carries
+# its options.
+parsed = runtime.request(
+  abi_version: 1, schema_version: 1, op: "parse", options: {},
+  format: "mathml", source: "<math><mi>x</mi><mo>+</mo><mn>1</mn></math>"
+)
 model = parsed.fetch("model")
 abort "smoke: the parse produced no model" unless model.is_a?(Hash) && !model.empty?
 
