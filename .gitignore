@@ -1,10 +1,25 @@
-/coverage
-lib/logifos/logifos_cdylib.bundle
-lib/logifos/logifos_cdylib.so
-lib/logifos/logifos_cdylib.dylib
-lib/logifos/logifos_cdylib.dll
-lib/logifos/native/
-ext/logifos_cdylib/target/
-Gemfile.lock
+# Rust build output
+pkg/
 target/
+
+lib/logifos/logifos_native.bundle
+
+Gemfile.lock
+/tmp
+TODO*.md
+
+# Local versioned native extension builds
+lib/logifos/*/logifos_native.bundle
+lib/logifos/native/liblogifos.*
+
+# Local extension build artifacts
+ext/logifos_native/Makefile
+ext/logifos_native/mkmf.log
+ext/logifos_native/*.bundle
+ext/logifos_native/*.bundle.dSYM/
+
+/coverage
 tmp/
+# The single-tier cdylib build the two-tier model replaced
+lib/logifos/logifos_cdylib.*
+lib/logifos/*/logifos_cdylib.*

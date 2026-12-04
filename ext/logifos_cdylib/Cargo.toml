@@ -2,19 +2,19 @@
 name = "logifos_cdylib"
 version = "0.1.0"
 edition = "2021"
-description = "Vendored cdylib for logifos platform gems: the pure-portable C ABI of the logifos engine"
+description = "Vendored cdylib for logifos platform gems: the pure-portable C ABI (no magnus) for the ffi tier"
 license = "MIT"
 publish = false
 
 [lib]
-name = "logifos_cdylib"
+name = "logifos"
 crate-type = ["cdylib"]
 doc = false
 
 [dependencies]
 # Pinned to the engine revision the gem ships; bumped with the gem's
 # release train so platform gems stay byte-reproducible.
-logifos-ffi = { git = "https://github.com/logifos/logifos-rs", rev = "c75ee778ce4c52e37fcac0338be4e09cc5e14d96" }
+logifos-ffi = { git = "https://github.com/logifos/logifos-rs", rev = "e24a601f548d5b40f00e80b679664e30487c168a" }
 
 [profile.release]
 strip = "symbols"

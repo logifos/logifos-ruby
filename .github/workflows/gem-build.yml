@@ -5,7 +5,7 @@ on:
   workflow_call:
   workflow_dispatch:
   push:
-    branches: [main, "cross-gem/*", "pkg/*"]
+    branches: [main, master, "cross-gem/*", "pkg/*"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -19,13 +19,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The cross-gem build runs plain `cargo rustc`, which re-resolves
-      # and rewrites the lock whenever the ext manifest's floor outpaces
-      # the committed lock. Fail early instead of silently floating the
-      # shipped engine.
+      # parsanol-ruby#205: the cross-gem build runs plain `cargo rustc`,
+      # which re-resolves and rewrites the lock whenever the ext manifest's
+      # floor outpaces the committed lock (shipped 1.3.53/1.3.54 embedded
+      # rs crates 0.8.9/0.8.10 while their tags' locks said 0.8.8). Fail
+      # early instead of silently floating the shipped engine.
       - uses: dtolnay/rust-toolchain@stable
       - name: Assert the ext lock is consistent with the manifests
-        run: cargo metadata --locked --manifest-path ext/logifos_cdylib/Cargo.toml --format-version 1 > /dev/null
+        run: cargo metadata --locked --format-version 1 > /dev/null
 
       - id: fetch
         uses: oxidize-rb/actions/fetch-ci-data@v1
@@ -50,13 +51,196 @@ jobs:
         with:
           ruby-version: "3.4"
 
-      - uses: oxidize-rb/actions/cross-gem@v1
+      # Pinned to the exact release (ruby#337): the floating major tag
+      # moves its rake-compiler-dock image, and one runner/toolchain
+      # drift re-broke every consumer's windows leg at once in the
+      # 2026-10 window. Bump deliberately, not passively.
+      - uses: oxidize-rb/actions/cross-gem@v1.5.0
         id: cross-gem
+        env:
+          LOGIFOS_VENDOR_CDYLIB: "1"
         with:
           platform: ${{ matrix.ruby-platform }}
           ruby-versions: "3.2,3.3,3.4,4.0"
+
+      # logifos-ruby#20: #15 shipped platform gems with no engine in
+      # them. Every platform the matrix builds carries both tiers, the
+      # four no smoke job installs included.
+      - name: Assert both engine tiers ride the gem
+        run: ruby .github/scripts/assert_bundled_engine.rb ${{ steps.cross-gem.outputs.gem-path }}
+
       - uses: actions/upload-artifact@v4
         with:
           name: cross-gem-${{ matrix.ruby-platform }}
-          path: pkg/*-${{ matrix.ruby-platform }}.gem
+          path: ${{ steps.cross-gem.outputs.gem-path }}
           if-no-files-found: error
+
+  # Smoke test Linux x86_64 gem
+  smoke-linux:
+    name: Smoke test Linux x86_64
+    needs: native
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross-gem-x86_64-linux
+          path: pkg/
+
+      - name: Install and test gem
+        run: |
+          gem install pkg/logifos-*.gem --verbose
+          ruby .github/scripts/test_installed_gem.rb
+
+  # Smoke test Linux ARM64 gem
+  smoke-linux-arm:
+    name: Smoke test Linux ARM64
+    needs: native
+    runs-on: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross-gem-aarch64-linux
+          path: pkg/
+
+      - name: Install and test gem
+        run: |
+          gem install pkg/logifos-*.gem --verbose
+          ruby .github/scripts/test_installed_gem.rb
+
+  # Smoke test macOS Apple Silicon gem
+  smoke-macos-arm:
+    name: Smoke test macOS ARM64
+    needs: native
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross-gem-arm64-darwin
+          path: pkg/
+
+      - name: Install and test gem
+        run: |
+          gem install pkg/logifos-*.gem --verbose
+          ruby .github/scripts/test_installed_gem.rb
+
+  # Smoke test macOS Intel gem
+  smoke-macos-intel:
+    name: Smoke test macOS x86_64
+    needs: native
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross-gem-x86_64-darwin
+          path: pkg/
+
+      - name: Install and test gem
+        run: |
+          gem install pkg/logifos-*.gem --verbose
+          ruby .github/scripts/test_installed_gem.rb
+
+  # Smoke test Windows x64 gem
+  smoke-windows:
+    name: Smoke test Windows x64
+    needs: native
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross-gem-x64-mingw-ucrt
+          path: pkg/
+
+      - name: Install and test gem
+        run: |
+          gem install pkg/logifos-*.gem --verbose
+          ruby .github/scripts/test_installed_gem.rb
+
+  # Smoke test Windows ARM64 gem (cross-compiled via Docker)
+  smoke-windows-arm:
+    name: Smoke test Windows ARM64
+    needs: native
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross-gem-aarch64-mingw-ucrt
+          path: pkg/
+
+      - name: Install and test gem
+        run: |
+          gem install pkg/logifos-*.gem --verbose
+          ruby .github/scripts/test_installed_gem.rb
+
+  source:
+    name: Build source gem
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oxidize-rb/actions/setup-ruby-and-rust@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+          cargo-cache: true
+          cache-version: v2 # rs#305: stale ext caches masked real failures
+
+      - name: Build source gem
+        run: bundle exec rake gem:native:any
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cross-gem-any
+          path: pkg/*.gem
+          if-no-files-found: error
+
+  # Validation-only mirror of release.yml's stub-x64-mingw32 job.
+  stub-x64-mingw32:
+    name: Build stub gem (x64-mingw32)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - name: Build lib-only platform stub
+        run: |
+          ruby build_mingw32_stub.rb
+          ls -l logifos-*-x64-mingw32.gem

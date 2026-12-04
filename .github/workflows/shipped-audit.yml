@@ -52,4 +52,4 @@ jobs:
           fi
 
       - name: Smoke the installed gem
-        run: ruby -e "$(cat .github/scripts/test_installed_gem.rb)"
+        run: ruby .github/scripts/test_installed_gem.rb

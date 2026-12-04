@@ -2,6 +2,7 @@
 
 require_relative "logifos/version"
 require_relative "logifos/errors"
+require_relative "logifos/native"
 require_relative "logifos/native_runtime"
 
 # The bootstrap module documents its render boundary at the method.
