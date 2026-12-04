@@ -6,8 +6,14 @@ rendering work; PNG conversion remains unavailable.
 
 ## Bundled engine
 
-The platform gems vendor the engine cdylib per platform (cross-gem built and
-smoke-tested by the release train), so a plain install works with no setup:
+The engine ships the way parsanol-ruby's does, in two tiers. Platform gems
+carry the MRI extension (`lib/logifos/<ruby version>/logifos_native`), which
+binds the engine through magnus and hands Ruby the response bytes directly,
+and the portable engine cdylib (`lib/logifos/native/liblogifos`), which the
+ffi-gem tier loads when the extension is absent (TruffleRuby, an MRI whose
+extension did not build). The source gem compiles the extension on install.
+`Logifos::NativeRuntime.new` picks the extension when it loaded and the cdylib
+otherwise, so a plain install works with no setup:
 
 ```ruby
 require "logifos"
@@ -22,7 +28,8 @@ Fonts stay caller-side: pass the OpenType MATH faces per call
 (`options: { fallback_order:, fonts: }`). Building the source gem (the ruby
 platform) requires Rust — rustc at least the engine's MSRV — and the `rb_sys`
 gem, which the gem declares as a dependency; a prebuilt Rust toolchain is not
-needed for platform gems.
+needed for platform gems. `LOGIFOS_FFI_LIB` names a cdylib for the ffi tier
+explicitly.
 
 `library_path:` still selects an external engine explicitly (absolute path to a
 readable library). Each runtime binds its own library context and checks ABI 1,

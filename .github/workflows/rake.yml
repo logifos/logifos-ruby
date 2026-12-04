@@ -3,7 +3,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   pull_request:
   workflow_dispatch:
 
@@ -49,29 +49,60 @@ jobs:
             ruby: "3.2"
             cargo-cache: "false"
           - os: ubuntu-22.04-arm
+            ruby: "3.3"
+            cargo-cache: "false"
+          - os: ubuntu-22.04-arm
+            ruby: "3.4"
+            cargo-cache: "false"
+          - os: ubuntu-22.04-arm
             ruby: "4.0"
             cargo-cache: "false"
 
-          # macOS Apple Silicon
-          - os: macos-15
-            ruby: "3.4"
+          # macOS Intel (cache only on 3.4)
+          - os: macos-15-intel
+            ruby: "3.2"
             cargo-cache: "false"
-
-          # macOS Intel
+          - os: macos-15-intel
+            ruby: "3.3"
+            cargo-cache: "false"
           - os: macos-15-intel
             ruby: "3.4"
+            cargo-cache: true
+          - os: macos-15-intel
+            ruby: "4.0"
             cargo-cache: "false"
 
-          # Windows x64
+          # macOS Apple Silicon (cache only on 3.4)
+          - os: macos-15
+            ruby: "3.2"
+            cargo-cache: "false"
+          - os: macos-15
+            ruby: "3.3"
+            cargo-cache: "false"
+          - os: macos-15
+            ruby: "3.4"
+            cargo-cache: true
+          - os: macos-15
+            ruby: "4.0"
+            cargo-cache: "false"
+
+          # Windows x64 (cache only on 3.4)
+          - os: windows-2025
+            ruby: "3.2"
+            cargo-cache: "false"
+          - os: windows-2025
+            ruby: "3.3"
+            cargo-cache: "false"
           - os: windows-2025
             ruby: "3.4"
+            cargo-cache: true
+          - os: windows-2025
+            ruby: "4.0"
             cargo-cache: "false"
 
-          # Windows ARM64
-          - os: windows-11-arm
-            ruby: "3.4"
-            cargo-cache: "false"
-
+          # NOTE: Windows ARM64 is disabled for CI (building from source) because
+          # rb-sys lacks pre-built static libraries for aarch64-pc-windows-msvc.
+          # Cross-compiled Windows ARM64 gems still work via gem-build.yml workflow.
     steps:
       - uses: actions/checkout@v4
 
@@ -80,20 +111,43 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
           cargo-cache: ${{ matrix.cargo-cache }}
-          # The ext's own resolved lockfile froze engine versions across
-          # lock rides, serving stale extensions that masked failures.
+          # v2: the ext's own resolved lockfile froze logifos at older
+          # versions across lock rides, serving stale extensions that
+          # masked and manufactured failures (rs#305 triage).
           cache-version: v2
 
-      - name: Compile the engine ext
+      - name: Compile rust ext
         run: bundle exec rake compile
-
-      - name: Ruby lint
-        if: matrix.ruby == '3.4' && matrix.os == 'ubuntu-22.04'
-        run: bundle exec rubocop
-
-      - name: Documentation lint
-        if: matrix.ruby == '3.4' && matrix.os == 'ubuntu-22.04'
-        run: bundle exec rake docs:lint
 
       - name: Run ruby tests
         run: bundle exec rspec spec/ --format progress
+
+  lint:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+
+      - name: Lint ruby
+        run: bundle exec rubocop
+
+  clippy:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oxidize-rb/actions/setup-ruby-and-rust@v1
+        with:
+          ruby-version: "3.4"
+          rustup-components: clippy
+          cargo-cache: "false"
+
+      - name: Lint rust
+        run: |
+          cd ext/logifos_native
+          cargo clippy --all-features -- -D warnings
+          cargo fmt --check

@@ -9,10 +9,12 @@ require "tmpdir"
 
 RSpec.describe "the installed gem" do
   PACKAGE_FILES = %w[
-    HISTORY.txt LICENSE.txt README.md lib/logifos.rb lib/logifos/errors.rb
-    lib/logifos/native_library.rb lib/logifos/native_runtime.rb lib/logifos/response.rb lib/logifos/version.rb
-    ext/logifos_cdylib/Cargo.toml ext/logifos_cdylib/Cargo.lock
-    ext/logifos_cdylib/extconf.rb ext/logifos_cdylib/src/lib.rs
+    HISTORY.txt LICENSE.txt README.md Rakefile logifos.gemspec Cargo.toml Cargo.lock
+    lib/logifos.rb lib/logifos/errors.rb lib/logifos/native.rb lib/logifos/native_library.rb
+    lib/logifos/native_runtime.rb lib/logifos/response.rb lib/logifos/version.rb
+    ext/logifos_native/Cargo.toml ext/logifos_native/build.rs ext/logifos_native/extconf.rb
+    ext/logifos_native/src/lib.rs
+    ext/logifos_cdylib/Cargo.toml ext/logifos_cdylib/src/lib.rs
   ].freeze
   LICENSE_SHA256 =
     "2d0f8a412f45f64d0e2bba4f9592907371613f219fe01f2e7a88c0381a672d07"
@@ -80,7 +82,7 @@ RSpec.describe "the installed gem" do
     expect(@specification.version.to_s).to eq("0.1.0")
     expect(@specification.required_ruby_version.to_s).to eq(">= 3.2.0")
     expect(@specification.licenses).to eq(["MIT"])
-    expect(@specification.extensions).to eq(["ext/logifos_cdylib/extconf.rb"])
+    expect(@specification.extensions).to eq(["ext/logifos_native/extconf.rb"])
     expect(@specification.runtime_dependencies.map(&:name).sort).to eq(%w[ffi json rb_sys])
   end
 

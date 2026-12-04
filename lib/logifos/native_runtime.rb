@@ -14,29 +14,27 @@ module Logifos
 
     attr_reader :library
 
-    # The gem ships the engine cdylib per platform: cross-gem platform
-    # gems bake the artifact into lib/logifos, source-gem installs build
-    # the ext into rubygems' per-gem extensions directory. Both are
-    # discovered here; library_path keeps working for an external
-    # engine.
-    def self.bundled_library_path
-      pattern = "logifos_cdylib.{bundle,so,dylib,dll}"
-      root = File.expand_path("..", __dir__)
-      candidates = Dir.glob(File.join(root, "logifos", pattern))
-      # Source-gem installs build the ext into rubygems' extensions
-      # tree, a sibling of the gems/ directory.
-      if candidates.empty? && (specification = Gem.loaded_specs["logifos"])
-        candidates = Dir.glob(File.join(specification.base_dir, "extensions", "**", pattern))
-      end
-      raise LibraryError, "no bundled engine library in this gem" if candidates.empty?
-
-      File.absolute_path(candidates.first)
+    # The gem ships the engine two ways, as parsanol-ruby does: platform
+    # gems carry the MRI extension (lib/logifos/<ruby version>/) and the
+    # portable cdylib (lib/logifos/native/) for the ffi tier; a source-gem
+    # install compiles the extension. library_path keeps working for an
+    # external engine.
+    def self.bundled_library_path(lib: File.expand_path("..", __dir__))
+      NativeLibrary.locate_library(lib) or raise LibraryError, "no bundled engine library in this gem"
     end
 
+    # library_path selects an external engine explicitly; otherwise the MRI
+    # extension serves when it loaded, else the vendored cdylib.
     def initialize(library_path: nil, required_features: BUFFER_V1 | JSON_V1)
       required = required_features | BUFFER_V1 | JSON_V1
-      path = library_path || NativeRuntime.bundled_library_path
-      @library = NativeLibrary.new(library_path: path, required_features: required)
+      @library = if library_path
+                   NativeLibrary.new(library_path: library_path, required_features: required)
+                 elsif Native.available?
+                   NativeLibrary.new(required_features: required)
+                 else
+                   bundled = NativeRuntime.bundled_library_path
+                   NativeLibrary.new(library_path: bundled, required_features: required, located: true)
+                 end
     end
 
     def request(message)
