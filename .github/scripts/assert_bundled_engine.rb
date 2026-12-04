@@ -11,7 +11,13 @@ require "rubygems/package"
 
 RUBY_VERSIONS = %w[3.2 3.3 3.4 4.0].freeze
 ENGINELESS = %w[ruby x64-mingw32].freeze
-EXTENSION = { "linux" => ["so", "liblogifos.so"], "darwin" => ["bundle", "liblogifos.dylib"], "mingw" => ["dll", "logifos.dll"] }.freeze
+# The extension takes the Ruby build's DLEXT (so on Linux and mingw, bundle
+# on darwin); the cdylib keeps the name cargo gives it.
+EXTENSION = {
+  "linux" => ["so", "liblogifos.so"],
+  "darwin" => ["bundle", "liblogifos.dylib"],
+  "mingw" => ["so", "logifos.dll"]
+}.freeze
 
 gems = ARGV.flat_map do |pattern|
   File.directory?(pattern) ? Dir.glob(File.join(pattern, "*.gem")) : Dir.glob(pattern)
@@ -31,13 +37,15 @@ failures = gems.flat_map do |gem|
   expected << "lib/logifos/native/#{cdylib}"
   missing = expected.reject { |path| spec.files.include?(path) }
   if missing.empty?
-    puts "guard: #{File.basename(gem)} carries logifos_native.#{extension} for Ruby #{RUBY_VERSIONS.join(", ")} and #{cdylib}"
+    versions = RUBY_VERSIONS.join(", ")
+    puts "guard: #{File.basename(gem)} carries logifos_native.#{extension} for Ruby #{versions} and #{cdylib}"
     next []
   end
 
-  carried = spec.files.grep(/logifos_native|liblogifos|logifos\.dll/)
+  carried = spec.files.grep(/logifos_native|liblogifos|logifos\.dll/).join(" ")
+  carried = "no native files" if carried.empty?
   missing.map do |path|
-    "::error file=#{gem}::#{File.basename(gem)} lacks #{path}; carried: #{carried.empty? ? "no native files" : carried.join(" ")}"
+    "::error file=#{gem}::#{File.basename(gem)} lacks #{path}; carried: #{carried}"
   end
 end
 
