@@ -30,7 +30,11 @@ RbSys::ExtensionTask.new("logifos_native", gemspec) do |ext|
     raise "cdylib artifact not found for #{plat} (#{triple})" unless art
 
     # rake-compiler stages callback-added files FROM the project tree —
-    # the source file must exist there when the staging task runs.
+    # the source file must exist there when the staging task runs. The MRI
+    # tier is the single file lib/logifos/native.rb, so unlike parsanol-ruby,
+    # whose native/ is a source directory, this directory exists only once
+    # the vendoring creates it.
+    mkdir_p "lib/logifos/native"
     cp art, "lib/logifos/native/"
     spec.files << "lib/logifos/native/#{File.basename(art)}"
   end
