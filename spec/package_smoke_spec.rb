@@ -2,6 +2,7 @@
 
 require "digest"
 require "fileutils"
+require "logifos/version"
 require "open3"
 require "rbconfig"
 require "rubygems/package"
@@ -79,7 +80,7 @@ RSpec.describe "the installed gem" do
 
   it "retains the package identity, Ruby minimum and bundled engine boundary" do
     expect(@specification.name).to eq("logifos")
-    expect(@specification.version.to_s).to eq("0.1.0")
+    expect(@specification.version.to_s).to eq(Logifos::VERSION)
     expect(@specification.required_ruby_version.to_s).to eq(">= 3.2.0")
     expect(@specification.licenses).to eq(["MIT"])
     expect(@specification.extensions).to eq(["ext/logifos_native/extconf.rb"])
@@ -103,7 +104,7 @@ RSpec.describe "the installed gem" do
       abort "version mismatch" unless Logifos::VERSION == specification.version.to_s
       puts Logifos::VERSION
     RUBY
-    expect(output.strip).to eq("0.1.0")
+    expect(output.strip).to eq(Logifos::VERSION)
   end
 
   it "refuses typed from the installed gem without a usable engine" do
