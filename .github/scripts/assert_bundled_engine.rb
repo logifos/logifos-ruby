@@ -11,6 +11,10 @@ require "rubygems/package"
 
 RUBY_VERSIONS = %w[3.2 3.3 3.4 4.0].freeze
 ENGINELESS = %w[ruby x64-mingw32].freeze
+# Windows ARM64 has no Ruby 3.2 or 3.3 build: rake-compiler finds no rbconfig
+# for them and builds the extension for 3.4 and 4.0 alone. Those Rubies load
+# the vendored cdylib through the ffi tier.
+EXTENSION_VERSIONS = { "aarch64-mingw-ucrt" => %w[3.4 4.0] }.freeze
 # The extension takes the Ruby build's DLEXT (so on Linux and mingw, bundle
 # on darwin); the cdylib keeps the name cargo gives it.
 EXTENSION = {
@@ -33,11 +37,12 @@ failures = gems.flat_map do |gem|
   abort "guard: #{File.basename(gem)} has an unknown platform #{platform}" unless family
 
   extension, cdylib = family[1]
-  expected = RUBY_VERSIONS.map { |version| "lib/logifos/#{version}/logifos_native.#{extension}" }
+  versions = EXTENSION_VERSIONS.fetch(platform, RUBY_VERSIONS)
+  expected = versions.map { |version| "lib/logifos/#{version}/logifos_native.#{extension}" }
   expected << "lib/logifos/native/#{cdylib}"
   missing = expected.reject { |path| spec.files.include?(path) }
   if missing.empty?
-    versions = RUBY_VERSIONS.join(", ")
+    versions = versions.join(", ")
     puts "guard: #{File.basename(gem)} carries logifos_native.#{extension} for Ruby #{versions} and #{cdylib}"
     next []
   end
