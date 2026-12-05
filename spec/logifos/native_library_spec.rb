@@ -1,82 +1,74 @@
 # frozen_string_literal: true
 
 require "logifos"
+require_relative "../support/native_library_fixture"
 
 RSpec.describe Logifos::NativeLibrary, :aggregate_failures do
-  let(:api) do
-    # Query and transport methods are bound dynamically from the loaded ABI.
-    # rubocop:disable-next RSpec/VerifiedDoubles
-    double("ABI", logifos_abi_version: 1, logifos_schema_version: 1,
-                  logifos_engine_version: "9.0.0", logifos_features: 3)
-  end
-  let(:library) { described_class.allocate }
+  subject(:library) { described_class.new(library_path: NativeLibraryFixture.path, required_features: 3) }
 
-  before do
-    allow(library).to receive(:bind_library).and_return(api)
+  let(:fixture) { NativeLibraryFixture }
+
+  # The stand-in engine's answers for an example ride its `answers:` metadata.
+  around do |example|
+    fixture.control(**example.metadata.fetch(:answers, {})) { example.run }
   end
 
-  def initialize_library
-    library.send(:initialize, library_path: File.expand_path(__FILE__), required_features: 3)
-  end
-
-  { logifos_abi_version: 2, logifos_schema_version: 2, logifos_features: 1 }.each do |query, value|
-    it "rejects incompatible #{query} before calling transport" do
-      allow(api).to receive(query).and_return(value)
-      expect { initialize_library }.to raise_error(Logifos::CompatibilityError)
+  { abi: 2, schema: 2 }.each do |answer, value|
+    it "rejects incompatible #{answer} before calling transport", answers: { answer => value } do
+      expect { library }.to raise_error(Logifos::CompatibilityError)
+      expect(fixture.state).to include("requests" => 0, "frees" => 0, "null_frees" => 0)
     end
   end
 
-  it "ignores unrequested feature bits" do
-    allow(api).to receive(:logifos_features).and_return(3 | (1 << 63))
-    expect { initialize_library }.not_to raise_error
+  it "rejects a library lacking a required feature before calling transport", answers: { features: 1 } do
+    expect { library }.to raise_error(Logifos::CompatibilityError, /lacks required features: 3/)
+    expect(fixture.state).to include("requests" => 0)
   end
 
-  it "maps a load failure without another library attempt" do
-    allow(library).to receive(:bind_library).and_raise(LoadError, "invalid library")
-    expect { initialize_library }.to raise_error(Logifos::LibraryError, /invalid library/)
+  it "reads the typed answers and ignores unrequested feature bits",
+     answers: { features: 3 | (1 << 63), engine_version: "10.2.0" } do
+    expect([library.abi_version, library.schema_version, library.engine_version, library.features])
+      .to eq([1, 1, "10.2.0", 3 | (1 << 63)])
+  end
+
+  it "refuses a library path that is not absolute" do
+    expect { described_class.new(library_path: "logifos", required_features: 3) }
+      .to raise_error(Logifos::LibraryError, /absolute path/)
+  end
+
+  it "maps a load failure without falling back to another library" do
+    expect { described_class.new(library_path: File.expand_path(__FILE__), required_features: 3) }
+      .to raise_error(Logifos::LibraryError, /cannot load requested native library/)
   end
 
   { 1 => "INVALID_REQUEST", 2 => "ALLOCATION_FAILED", 3 => "INTERNAL_ERROR",
     99 => "UNKNOWN_TRANSPORT_STATUS" }.each do |status, code|
-    it "surfaces transport status #{status} without reading a response" do
-      initialize_library
-      allow(api).to receive(:logifos_request_v1).and_return(status)
-      allow(api).to receive(:logifos_buffer_free_v1)
+    it "surfaces transport status #{status} without a response to read", answers: { status: status } do
+      library
       expect { library.exchange("{}") }
         .to raise_error(Logifos::TransportError) { |e| expect(e).to have_attributes(status: status, code: code) }
+      expect(fixture.state).to include("requests" => 1, "frees" => 0, "null_frees" => 1, "last_input_hex" => "7b7d")
     end
   end
 
-  def check_input(input, length)
-    raise "truncated input" unless input.read_string(length) == "α\0β".b
-  end
-
-  def supply_response
-    owned = FFI::MemoryPointer.from_string("reply\0tail")
-    allow(api).to receive(:logifos_request_v1) do |input, length, out|
-      check_input(input, length)
-
-      out[:ptr] = owned
-      out[:len] = 10
-      0
-    end
-    allow(api).to receive(:logifos_buffer_free_v1) do |out|
-      raise "changed allocation" unless [out[:ptr], out[:len]] == [owned, 10]
-    end
-  end
-
-  it "frees the response before JSON decoding can fail" do
-    initialize_library
-    supply_response
-    expect { Logifos::Response.decode(library.exchange("α\0β")) }.to raise_error(Logifos::ProtocolError)
-    expect(api).to have_received(:logifos_buffer_free_v1).once
-  end
-
-  it "copies the exact response length and frees through the allocating context once" do
-    initialize_library
-    supply_response
-    result = library.exchange("α\0β")
+  it "copies the exact response length and frees through the allocating context once",
+     answers: { response_hex: "reply\0tail".b.unpack1("H*") } do
+    result = library.exchange("α\0β".b)
     expect([result, result.encoding]).to eq(["reply\0tail", Encoding::UTF_8])
-    expect(api).to have_received(:logifos_buffer_free_v1).once
+    expect_released_response(fixture.state, "α\0β".b)
+  end
+
+  it "frees the response before JSON decoding can fail",
+     answers: { response_hex: "reply\0tail".b.unpack1("H*") } do
+    bytes = library.exchange("{}")
+    expect(fixture.state).to include("frees" => 1)
+    expect { Logifos::Response.decode(bytes) }.to raise_error(Logifos::ProtocolError)
+  end
+
+  def expect_released_response(state, input)
+    expect(state).to include("requests" => 1, "frees" => 1, "null_frees" => 0, "foreign_frees" => 0,
+                             "leaks" => 0, "last_input_hex" => input.unpack1("H*"))
+    expect(state.values_at("allocated", "allocated_len")).to eq(state.values_at("freed", "freed_len"))
+    expect(state["allocated_len"]).to eq(10)
   end
 end

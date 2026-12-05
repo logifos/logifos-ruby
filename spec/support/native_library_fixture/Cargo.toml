@@ -1,0 +1,12 @@
+[package]
+name = "logifos-native-library-fixture"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "logifos_fixture"
+crate-type = ["cdylib"]
+
+# Built by the specs on their own; not a member of the gem's workspace.
+[workspace]
