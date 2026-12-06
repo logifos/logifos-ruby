@@ -23,7 +23,7 @@ magnus = { version = "0.9" }
 # The engine transport with its magnus bindings, pinned to the engine
 # revision the gem ships; bumped with the release train so platform gems
 # stay byte-reproducible.
-logifos-ffi = { git = "https://github.com/logifos/logifos-rs", rev = "e24a601f548d5b40f00e80b679664e30487c168a", features = ["ruby"] }
+logifos-ffi = { git = "https://github.com/logifos/logifos-rs", rev = "0444c14a45da92aab3aa30fe06979ac94fac0bdf", features = ["ruby"] }
 
 [profile.release]
 lto = "off"
