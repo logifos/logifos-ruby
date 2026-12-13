@@ -11,7 +11,8 @@ require "tmpdir"
 RSpec.describe "the installed gem" do
   PACKAGE_FILES = %w[
     HISTORY.txt LICENSE.txt README.md Rakefile logifos.gemspec Cargo.toml Cargo.lock
-    lib/logifos.rb lib/logifos/errors.rb lib/logifos/native.rb lib/logifos/native_library.rb
+    lib/logifos.rb lib/logifos/config.rb lib/logifos/errors.rb lib/logifos/native.rb
+    lib/logifos/native_library.rb
     lib/logifos/native_runtime.rb lib/logifos/response.rb lib/logifos/version.rb
     ext/logifos_native/Cargo.toml ext/logifos_native/build.rs ext/logifos_native/extconf.rb
     ext/logifos_native/src/lib.rs
