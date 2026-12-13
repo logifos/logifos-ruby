@@ -31,3 +31,23 @@ First release: Ruby connects to the bundled logifos engine.
   publishing.
 
 No migrations exist: no earlier version was released.
+
+== Logifos 0.1.16
+
+The Ruby runtime gains the render configuration entrance for the engine's
+design surface (logifos-rs#188): the spacing, the MATH-table constants the
+layout reads, the canvas and the alternative text of a render, authored as a
+YAML file.
+
+* `Logifos::Config.load(path)` reads a YAML design file (Psych's safe loader,
+  the standard library). `Logifos::Config.from_hash` accepts a Hash with
+  symbol or string keys at any depth; both authoring paths produce the same
+  design.
+* `Logifos.render`, `NativeRuntime#render` and `#render_mathml` accept
+  `config:` — a `Logifos::Config`, a Hash, or the path to a YAML file — merged
+  into the request's `design` block. A config beside an authored
+  `options[:design]` raises `ArgumentError`; a conflict is never an override.
+* A field the configuration does not name keeps the font's own value, so an
+  empty file changes nothing. `Logifos::ConfigError` names an unknown field or
+  an unsupported version; the engine validates every constant name and value
+  inside and refuses typed with the field's path.
