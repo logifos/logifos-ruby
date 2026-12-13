@@ -1,0 +1,95 @@
+# frozen_string_literal: true
+
+require "yaml"
+
+module Logifos
+  # A render configuration: the design block of a render request, authored as
+  # a YAML file or a Hash. The engine owns the validation of every name and
+  # value inside it (a typed refusal with the field's path); this class owns
+  # the file format and the closed set of top-level fields.
+  #
+  #   design = Logifos::Config.load("design.yml")
+  #   Logifos.render(model, formula_contract: contract, config: design)
+  class Config
+    KEYS = %w[version math_constants spacing canvas alt_text].freeze
+
+    attr_reader :design
+
+    # Reads a YAML file; an empty file is the empty design.
+    def self.load(path)
+      new(YAML.safe_load_file(path) || {})
+    end
+
+    def self.from_hash(hash)
+      new(hash)
+    end
+
+    # Accepts a Hash (symbol or string keys) or anything YAML parsed to a map.
+    def initialize(hash)
+      raise ConfigError, "the configuration must be a mapping (a YAML file or a Hash)" unless hash.is_a?(Hash)
+
+      @design = stringify(hash)
+      check_fields!
+      check_version!
+      @design["version"] = 1
+      @design.freeze
+    end
+
+    def to_h
+      @design.dup
+    end
+
+    def to_options
+      { design: to_h }
+    end
+
+    # Merges a configuration into render options: `config` is a Config, a
+    # Hash, or the path to a YAML file. An authored `design` inside the
+    # options together with a configuration is a conflict, never an override.
+    def self.resolve(options, config)
+      return options if config.nil?
+
+      config = coerce(config)
+      if options.key?(:design) || options.key?("design")
+        raise ArgumentError, "pass either a config or options[:design], not both"
+      end
+
+      options.merge(design: config.to_h)
+    end
+
+    def self.coerce(config)
+      case config
+      when Config then config
+      when Hash then new(config)
+      when String then load(config)
+      else raise ArgumentError, "config must be a Logifos::Config, a Hash or a YAML path"
+      end
+    end
+
+    private
+
+    # Stringifies keys at every depth, so a Hash-authored configuration and a
+    # YAML-authored one produce the same design.
+    def stringify(value)
+      case value
+      when Hash then value.each_with_object({}) { |(key, item), out| out[key.to_s] = stringify(item) }
+      when Array then value.map { |item| stringify(item) }
+      else value
+      end
+    end
+
+    def check_fields!
+      unknown = @design.keys - KEYS
+      return if unknown.empty?
+
+      raise ConfigError, "unknown configuration field: #{unknown.first.inspect}"
+    end
+
+    def check_version!
+      version = @design.fetch("version", 1)
+      return if version == 1
+
+      raise ConfigError, "unsupported configuration version: #{version.inspect}"
+    end
+  end
+end

@@ -4,6 +4,10 @@ module Logifos
   # Base for recoverable runtime failures.
   class Error < StandardError; end
 
+  # A configuration is not a valid design block: not a mapping, an unknown
+  # field, or an unsupported version.
+  class ConfigError < Error; end
+
   # The explicitly requested library could not be loaded.
   class LibraryError < Error; end
 
