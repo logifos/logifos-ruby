@@ -49,8 +49,8 @@ module Logifos
       request(envelope("negotiate", options))
     end
 
-    def render(formula_model, formula_contract:, format: :svg, options: {})
-      request(envelope("render", options).merge(
+    def render(formula_model, formula_contract:, format: :svg, options: {}, config: nil)
+      request(envelope("render", Config.resolve(options, config)).merge(
                 formula: formula_model, formula_contract: formula_contract, output: format.to_s
               ))
     end
@@ -59,13 +59,13 @@ module Logifos
     # its wire model, then renders that model with the caller's fonts. The
     # contract returned by the parse — the engine's own — is the contract the
     # render asserts, so caller and artifact always agree.
-    def render_mathml(mathml, fonts:, format: :svg, options: {})
+    def render_mathml(mathml, fonts:, format: :svg, options: {}, config: nil)
       parsed = request(parse_envelope(mathml))
       render(
         parsed.fetch("model"),
         formula_contract: parsed.fetch("formula_contract"),
         format: format,
-        options: render_options(options, fonts)
+        options: render_options(Config.resolve(options, config), fonts)
       )
     end
 

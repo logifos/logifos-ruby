@@ -95,6 +95,43 @@ feature mismatches raise `CompatibilityError`. Transport failures raise
 envelopes raise `ProtocolError`. These all inherit from `Logifos::Error` and can
 be rescued normally. Diagnostic messages are not stable API strings.
 
+### Render configuration
+
+The design of a render — the spacing, the MATH-table constants the layout
+reads, the canvas and the alternative text — travels in the request's
+`design` block. Author it as a YAML file and hand it to any render call as
+`config:`:
+
+```yaml
+# design.yml
+version: 1
+math_constants:
+  fraction_rule_thickness: 0.08   # any of the 51 MATH constants, in em
+  axis_height: 0.28
+spacing:
+  scale: 1.2                      # multiplies the operator dictionary's spacing
+canvas:
+  padding_px: 4
+  background: "#ffffff"
+alt_text: mathml                  # the SVG <desc> carries the MathML spelling
+```
+
+```ruby
+design = Logifos::Config.load("design.yml")
+runtime.render_mathml(mathml, fonts: fonts, config: design)
+```
+
+`config:` accepts a `Logifos::Config`, a plain `Hash` (symbol or string keys
+at any depth) or the path to a YAML file. A field the configuration does not
+name keeps the font's own value, so an empty file changes nothing. The class
+validates the file format and the closed set of fields (`version`,
+`math_constants`, `spacing`, `canvas`, `alt_text`) and raises
+`Logifos::ConfigError` on an unknown field or an unsupported version; the
+engine validates every constant name and value inside, and refuses typed with
+the field's path — `INVALID_REQUEST` at
+`/options/design/math_constants/<name>` for a name it does not know. Pass
+either `config:` or `options[:design]`, never both.
+
 ## Development and focused checks
 
 ```sh
