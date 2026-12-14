@@ -15,6 +15,7 @@ RSpec.describe Logifos::NativeRuntime do
       sibling if File.file?(sibling)
     end
   end
+  let(:stix_fonts) { [described_class.font(id: "stix", bytes: File.binread(font_path))] }
 
   before do
     skip "no logifos native library available (set LOGIFOS_LIBRARY_PATH)" unless library_path
@@ -35,12 +36,8 @@ RSpec.describe Logifos::NativeRuntime do
 
   it "renders with a configuration of the families through the wire" do
     runtime = described_class.new(library_path: library_path)
-    fonts = [described_class.font(id: "stix", bytes: File.binread(font_path))]
-    config = Logifos::Config.from_hash(
-      structures: { bracket: { center_on_axis: true } },
-      alt_text: "latex"
-    )
-    result = runtime.render_mathml("<math><mi>x</mi></math>", fonts: fonts, config: config)
+    config = Logifos::Config.from_hash(structures: { bracket: { center_on_axis: true } }, alt_text: "latex")
+    result = runtime.render_mathml("<math><mi>x</mi></math>", fonts: stix_fonts, config: config)
 
     expect(result.fetch("svg")).to include("<svg", "<desc>")
   end
