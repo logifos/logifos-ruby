@@ -11,7 +11,13 @@ module Logifos
   #   design = Logifos::Config.load("design.yml")
   #   Logifos.render(model, formula_contract: contract, config: design)
   class Config
-    KEYS = %w[version math_constants spacing canvas alt_text].freeze
+    # The closed set of the engine's design surface. The engine owns the
+    # validation of every name and value inside a field; this set only names
+    # the fields that exist, so a typo refuses here instead of travelling.
+    KEYS = %w[
+      version math_constants typography script_scale_percent
+      script_script_scale_percent spacing structures canvas alt_text
+    ].freeze
 
     attr_reader :design
 
