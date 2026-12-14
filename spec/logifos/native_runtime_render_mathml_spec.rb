@@ -33,6 +33,18 @@ RSpec.describe Logifos::NativeRuntime do
     expect(result).to include("svg" => a_string_including("<svg", "viewBox"))
   end
 
+  it "renders with a configuration of the families through the wire" do
+    runtime = described_class.new(library_path: library_path)
+    fonts = [described_class.font(id: "stix", bytes: File.binread(font_path))]
+    config = Logifos::Config.from_hash(
+      structures: { bracket: { center_on_axis: true } },
+      alt_text: "latex"
+    )
+    result = runtime.render_mathml("<math><mi>x</mi></math>", fonts: fonts, config: config)
+
+    expect(result.fetch("svg")).to include("<svg", "<desc>")
+  end
+
   it "raises the typed core refusal when the MathML is invalid" do
     runtime = described_class.new(library_path: library_path)
     fonts = [described_class.font(id: "stix", bytes: File.binread(font_path))]
