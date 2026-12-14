@@ -14,7 +14,7 @@ doc = false
 [dependencies]
 # Pinned to the engine revision the gem ships; bumped with the gem's
 # release train so platform gems stay byte-reproducible.
-logifos-ffi = { git = "https://github.com/logifos/logifos-rs", rev = "66363484eef7df5df056364084fc124dd5d70c29" }
+logifos-ffi = { git = "https://github.com/logifos/logifos-rs", rev = "77ae15985f9eac2ebffa2a48570546b58b23e3bc" }
 
 [profile.release]
 strip = "symbols"
