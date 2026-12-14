@@ -110,6 +110,9 @@ math_constants:
   axis_height: 0.28
 spacing:
   scale: 1.2                      # multiplies the operator dictionary's spacing
+structures:
+  fraction:
+    bar: false                    # the per-structure behavior defaults
 canvas:
   padding_px: 4
   background: "#ffffff"
@@ -125,7 +128,9 @@ runtime.render_mathml(mathml, fonts: fonts, config: design)
 at any depth) or the path to a YAML file. A field the configuration does not
 name keeps the font's own value, so an empty file changes nothing. The class
 validates the file format and the closed set of fields (`version`,
-`math_constants`, `spacing`, `canvas`, `alt_text`) and raises
+`math_constants`, `typography`, `script_scale_percent`,
+`script_script_scale_percent`, `spacing`, `structures`, `canvas`,
+`alt_text`) and raises
 `Logifos::ConfigError` on an unknown field or an unsupported version; the
 engine validates every constant name and value inside, and refuses typed with
 the field's path — `INVALID_REQUEST` at

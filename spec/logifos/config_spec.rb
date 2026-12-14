@@ -57,6 +57,21 @@ RSpec.describe Logifos::Config do
         .to raise_error(Logifos::ConfigError, /unknown configuration field: "typograpy"/)
     end
 
+    it "accepts every family of the design surface" do
+      config = described_class.from_hash(
+        typography: { axis_height_em: 0.28 },
+        script_scale_percent: 70,
+        script_script_scale_percent: 50,
+        structures: { fraction: { bar: false } }
+      )
+      expect(config.to_h).to include(
+        "typography" => { "axis_height_em" => 0.28 },
+        "script_scale_percent" => 70,
+        "script_script_scale_percent" => 50,
+        "structures" => { "fraction" => { "bar" => false } }
+      )
+    end
+
     it "refuses a non-mapping configuration" do
       expect { described_class.from_hash([1, 2]) }.to raise_error(Logifos::ConfigError, /must be a mapping/)
     end
