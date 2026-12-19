@@ -17,6 +17,13 @@ RSpec.describe "the installed gem" do
     ext/logifos_native/Cargo.toml ext/logifos_native/build.rs ext/logifos_native/extconf.rb
     ext/logifos_native/src/lib.rs
     ext/logifos_cdylib/Cargo.toml ext/logifos_cdylib/src/lib.rs
+    vendor/moxml/Cargo.toml
+    vendor/moxml/src/bin/export_rows.rs vendor/moxml/src/document/error.rs
+    vendor/moxml/src/document/mod.rs vendor/moxml/src/document/parse.rs
+    vendor/moxml/src/document/write.rs vendor/moxml/src/entity_registry.rs
+    vendor/moxml/src/lexical.rs vendor/moxml/src/lib.rs
+    vendor/moxml/src/strict_admission.rs vendor/moxml/src/wasmface.rs
+    vendor/moxml/src/wildcard.rs vendor/moxml/src/xsd_regex.rs
   ].freeze
   LICENSE_SHA256 =
     "2d0f8a412f45f64d0e2bba4f9592907371613f219fe01f2e7a88c0381a672d07"

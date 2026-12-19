@@ -12,3 +12,9 @@ debug = true
 # crates.io. magnus 0.9 is now on crates.io — no magnus patch is needed.
 [patch.crates-io]
 rb-sys = { git = "https://github.com/oxidize-rb/rb-sys.git", rev = "daa12b6521a0c442a705d7f9a929029119aab1d6" }
+
+# Security patch (mirrors logifos-rs vendor/moxml): plurimath-rs 0.1.1 pins
+# moxml 0.1.9, which requires quick-xml 0.36 (RUSTSEC-2026-0194/-0195); the
+# vendored copy moves moxml to quick-xml 0.41 and ports the one changed call.
+[patch."https://github.com/lutaml/moxml-rs"]
+moxml = { path = "vendor/moxml" }
