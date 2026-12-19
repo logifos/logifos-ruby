@@ -32,7 +32,7 @@ Gem::Specification.new do |spec|
   # Rust extension
   spec.extensions = ["ext/logifos_native/extconf.rb"]
 
-  spec.files = Dir.glob("{lib,ext}/**/*") + %w[
+  spec.files = Dir.glob("{lib,ext,vendor}/**/*") + %w[
     HISTORY.txt
     LICENSE.txt
     Rakefile
