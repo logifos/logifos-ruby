@@ -40,13 +40,13 @@ end
 
 medians = {}
 FAMILIES.each do |name, source|
-  parsed = runtime.request(runtime.send(:parse_envelope, source))
+  parsed = runtime.parse(source)
   timings = REPEATS.times.map do
     Benchmark.realtime do
       render_options = fonts.empty? ? {} : { fallback_order: ["gate"], fonts: fonts }
       runtime.render(
-        parsed.fetch("model"), formula_contract: parsed.fetch("formula_contract"),
-                               format: :svg, options: render_options
+        parsed.model, formula_contract: parsed.formula_contract,
+                      format: :svg, options: render_options
       )
     rescue Logifos::EngineError => e
       raise unless %w[MISSING_FONT MISSING_GLYPH NOT_IMPLEMENTED].include?(e.code)

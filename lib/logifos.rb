@@ -3,6 +3,7 @@
 require_relative "logifos/version"
 require_relative "logifos/config"
 require_relative "logifos/errors"
+require_relative "logifos/results"
 require_relative "logifos/native"
 require_relative "logifos/native_runtime"
 

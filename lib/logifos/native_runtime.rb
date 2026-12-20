@@ -4,6 +4,7 @@ require "digest"
 require "json"
 require_relative "native_library"
 require_relative "response"
+require_relative "results"
 
 module Logifos
   # A per-library context for the versioned JSON facade; it owns no font state.
@@ -46,13 +47,20 @@ module Logifos
     end
 
     def negotiate(options: {})
-      request(envelope("negotiate", options))
+      Capabilities.from_wire(request(envelope("negotiate", options)))
+    end
+
+    def parse(mathml, options: {})
+      ParsedFormula.from_wire(request(parse_envelope(mathml, options)))
     end
 
     def render(formula_model, formula_contract:, format: :svg, options: {}, config: nil)
-      request(envelope("render", Config.resolve(options, config)).merge(
-                formula: formula_model, formula_contract: formula_contract, output: format.to_s
-              ))
+      contract = formula_contract.is_a?(ContractIdentity) ? formula_contract.to_h : formula_contract
+      SvgResult.from_wire(
+        request(envelope("render", Config.resolve(options, config)).merge(
+                  formula: formula_model, formula_contract: contract, output: format.to_s
+                ))
+      )
     end
 
     # Renders a MathML source document end to end: the engine parses it into
@@ -60,10 +68,10 @@ module Logifos
     # contract returned by the parse — the engine's own — is the contract the
     # render asserts, so caller and artifact always agree.
     def render_mathml(mathml, fonts:, format: :svg, options: {}, config: nil)
-      parsed = request(parse_envelope(mathml))
+      parsed = parse(mathml)
       render(
-        parsed.fetch("model"),
-        formula_contract: parsed.fetch("formula_contract"),
+        parsed.model,
+        formula_contract: parsed.formula_contract,
         format: format,
         options: render_options(Config.resolve(options, config), fonts)
       )
@@ -79,8 +87,8 @@ module Logifos
 
     private
 
-    def parse_envelope(mathml)
-      envelope("parse", {}).merge(format: "mathml", source: mathml.to_s)
+    def parse_envelope(mathml, options)
+      envelope("parse", options).merge(format: "mathml", source: mathml.to_s)
     end
 
     def render_options(options, fonts)

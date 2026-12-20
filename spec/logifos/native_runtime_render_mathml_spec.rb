@@ -2,7 +2,7 @@
 
 require "logifos"
 
-RSpec.describe Logifos::NativeRuntime do
+RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
   let(:library_path) do
     ENV.fetch("LOGIFOS_LIBRARY_PATH") do
       committed = File.expand_path("../../lib/logifos/native/#{Gem::Platform.local}/logifos.dylib", __dir__)
@@ -31,7 +31,24 @@ RSpec.describe Logifos::NativeRuntime do
     fonts = [described_class.font(id: "stix", bytes: File.binread(font_path))]
     result = runtime.render_mathml("<math><mi>x</mi></math>", fonts: fonts)
 
-    expect(result).to include("svg" => a_string_including("<svg", "viewBox"))
+    expect(result).to be_a(Logifos::SvgResult)
+    expect(result.svg).to include("<svg", "viewBox")
+  end
+
+  it "parses MathML into a typed formula with its contract identity" do
+    parsed = described_class.new(library_path: library_path).parse("<math><mi>x</mi></math>")
+
+    expect(parsed).to be_a(Logifos::ParsedFormula)
+    expect(parsed.formula_contract).to be_a(Logifos::ContractIdentity)
+  end
+
+  it "renders under a parsed contract identity" do
+    runtime = described_class.new(library_path: library_path)
+    parsed = runtime.parse("<math><mi>x</mi></math>")
+    options = { fonts: stix_fonts, fallback_order: ["stix"] }
+    result = runtime.render(parsed.model, formula_contract: parsed.formula_contract, options: options)
+
+    expect(result.svg).to include("<svg")
   end
 
   it "renders with a configuration of the families through the wire" do
@@ -39,7 +56,7 @@ RSpec.describe Logifos::NativeRuntime do
     config = Logifos::Config.from_hash(structures: { bracket: { center_on_axis: true } }, alt_text: "latex")
     result = runtime.render_mathml("<math><mi>x</mi></math>", fonts: stix_fonts, config: config)
 
-    expect(result.fetch("svg")).to include("<svg", "<desc>")
+    expect(result.svg).to include("<svg", "<desc>")
   end
 
   it "raises the typed core refusal when the MathML is invalid" do
