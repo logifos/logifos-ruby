@@ -20,9 +20,20 @@ require "logifos"
 
 runtime = Logifos::NativeRuntime.new
 capabilities = runtime.negotiate
-puts capabilities.fetch("implemented_operations")
+puts capabilities.implemented_operations
+puts capabilities.formula_contract.sha256
+puts capabilities.limits.request_bytes
 puts runtime.library.engine_version
 ```
+
+`negotiate` returns a `Logifos::Capabilities` — `kind`, `abi_versions`,
+`schema_versions`, `implemented_operations`, `outputs`, `formula_contract`
+(a `Logifos::ContractIdentity`: `origin`, `revision`, `schema_path`, `sha256`),
+`syntax_contract` and `limits` (a `Logifos::Limits` with one reader per limit:
+`request_bytes`, `json_depth`, `source_bytes`, `tree_nodes`, `tree_depth`,
+`font_count`, `font_bytes`, `total_font_bytes`, `response_bytes`, `glyphs`).
+No result is read by hash key: every result of an operation is a typed object
+with readers.
 
 The extension is declared Ractor-safe: a request hands Ruby its response
 bytes and retains nothing between calls.
@@ -44,18 +55,24 @@ Set `required_features:` to demand additional feature bits, such as
 `runtime.request(hash)` serializes an explicit wire request;
 `runtime.request_bytes(string)` sends exactly the supplied JSON bytes, including
 embedded NULs and invalid UTF-8, for core validation. Both return the response's
-`result` hash on success. Responses are copied using their exact lengths and
-freed once through the library that allocated them, before Ruby decodes JSON.
+raw `result` hash on success (the low-level wire view); the operation methods
+return the typed results below. Responses are copied using their exact lengths
+and freed once through the library that allocated them, before Ruby decodes JSON.
 No native buffer escapes to the caller.
 
 ## Rendering and per-call fonts
 
+`runtime.parse(mathml)` parses a MathML document and returns a
+`Logifos::ParsedFormula` — `model` (the Formula wire model) and
+`formula_contract` (the `Logifos::ContractIdentity` the parse encoded against).
+
 `runtime.render(formula, formula_contract:, format: :svg, options: {})` sends a
-render request to the same core and returns the result hash, which holds the
-`svg` document. The contract identity must come from a parse the caller made
-or from the caller's pinned Formula schema; the wrapper does not invent one. A
-render without fonts refuses typed with `MISSING_FONT` at `/options/fonts`, and
-PNG refuses with `UNSUPPORTED_OUTPUT`.
+render request to the same core and returns a `Logifos::SvgResult` whose `svg`
+is the document (`to_s` returns it too). `formula_contract:` accepts a
+`Logifos::ContractIdentity` or its Hash. The contract identity must come from
+a parse the caller made or from the caller's pinned Formula schema; the wrapper
+does not invent one. A render without fonts refuses typed with `MISSING_FONT`
+at `/options/fonts`, and PNG refuses with `UNSUPPORTED_OUTPUT`.
 
 `runtime.render_mathml(mathml, fonts:, format: :svg, options: {})` parses a
 MathML document and renders the model under the contract the parse returned,
@@ -66,7 +83,7 @@ parses but does not transform):
 ```ruby
 fonts = [Logifos::NativeRuntime.font(id: "stix", bytes: File.binread(font_path))]
 result = runtime.render_mathml("<math><mi>x</mi></math>", fonts: fonts)
-puts result.fetch("svg")
+puts result.svg
 ```
 
 `Logifos.render` accepts the render arguments plus `library_path:` for an

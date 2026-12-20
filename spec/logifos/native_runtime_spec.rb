@@ -14,16 +14,36 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
   end
 
   it "queries independent engine, ABI and schema versions" do
-    expect(runtime.library).to have_attributes(abi_version: 1, schema_version: 1, engine_version: "0.1.0", features: 3)
+    expect(runtime.library).to have_attributes(
+      abi_version: 1, schema_version: 1, engine_version: a_string_matching(/\A\d+\.\d+\.\d+\z/)
+    )
+    advertised = described_class::BUFFER_V1 | described_class::JSON_V1 | described_class::RENDER
+    expect(runtime.library.features & advertised).to eq(advertised)
   end
 
-  it "negotiates transport without advertising rendering" do
-    expect(runtime.negotiate).to include("kind" => "capabilities", "implemented_operations" => [], "outputs" => [])
+  it "negotiates the engine capabilities as a typed result" do
+    capabilities = runtime.negotiate
+
+    expect(capabilities).to be_a(Logifos::Capabilities)
+    expect(capabilities.kind).to eq("capabilities")
+    expect(capabilities.implemented_operations).to include("negotiate", "parse", "render")
+    expect(capabilities.outputs).to eq(["svg"])
   end
 
-  it "refuses an explicitly required render feature" do
-    expect { described_class.new(library_path: library_path, required_features: described_class::RENDER) }
-      .to raise_error(Logifos::CompatibilityError, /required features/)
+  it "names the Formula contract and the limits by accessor" do
+    capabilities = runtime.negotiate
+
+    expect([capabilities.abi_versions, capabilities.schema_versions]).to eq([[1], [1]])
+    expect(capabilities.formula_contract).to be_a(Logifos::ContractIdentity)
+    expect(capabilities.formula_contract.revision).to match(/\A[0-9a-f]{40}\z/)
+    expect(capabilities.limits.request_bytes).to eq(8_388_608)
+  end
+
+  it "accepts the advertised render feature and refuses an unadvertised one" do
+    expect(described_class.new(library_path: library_path, required_features: described_class::RENDER))
+      .to be_a(described_class)
+    expect { described_class.new(library_path: library_path, required_features: 1 << 20) }
+      .to raise_error(Logifos::CompatibilityError, /lacks required features/)
   end
 
   it "does not find a replacement for a missing explicit path" do
@@ -34,14 +54,16 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
     expect { described_class.new(library_path: "engine.so") }.to raise_error(Logifos::LibraryError)
   end
 
-  it "surfaces a typed Formula render refusal from the core" do
+  it "surfaces the typed font refusal before the contract is checked" do
     expect { runtime.render({ value: "β" }, formula_contract: identity) }
-      .to raise_error(Logifos::EngineError) { |e| expect([e.code, e.path, e.stage]).to eq(%w[NOT_IMPLEMENTED /op contract]) }
+      .to raise_error(Logifos::EngineError) do |e|
+        expect([e.code, e.path, e.stage]).to eq(%w[MISSING_FONT /options/fonts contract])
+      end
   end
 
   it "uses the native boundary from the module render entry" do
     expect { Logifos.render({}, library_path: library_path, formula_contract: identity) }
-      .to raise_error(Logifos::EngineError) { |e| expect(e.code).to eq("NOT_IMPLEMENTED") }
+      .to raise_error(Logifos::EngineError) { |e| expect(e.code).to eq("MISSING_FONT") }
   end
 
   it "retains the core PNG refusal" do
@@ -49,10 +71,12 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
       .to raise_error(Logifos::EngineError) { |e| expect([e.code, e.path]).to eq(%w[UNSUPPORTED_OUTPUT /output]) }
   end
 
-  it "transports MathML Unicode without character truncation" do
-    message = { abi_version: 1, schema_version: 1, op: "parse", format: "mathml", source: "<math>α🌙</math>" }
-    expect { runtime.request(message) }
-      .to raise_error(Logifos::EngineError) { |e| expect(e.code).to eq("NOT_IMPLEMENTED") }
+  it "parses MathML with Unicode without character truncation into a typed result" do
+    parsed = runtime.parse("<math>α🌙</math>")
+
+    expect(parsed).to be_a(Logifos::ParsedFormula)
+    expect(parsed.formula_contract).to be_a(Logifos::ContractIdentity)
+    expect(JSON.generate(parsed.model)).to include("α", "🌙")
   end
 
   it "counts UTF-8 source limits in bytes" do
@@ -78,7 +102,7 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
   it "keeps caller options unchanged and local to the call" do
     options = { limits: { request_bytes: 512 }.freeze }.freeze
     runtime.negotiate(options: options)
-    expect(runtime.negotiate.fetch("limits").fetch("request_bytes")).to eq(8_388_608)
+    expect(runtime.negotiate.limits.request_bytes).to eq(8_388_608)
   end
 
   it "lets the core reject unknown options" do
@@ -93,10 +117,11 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
   end
 
   it "sends per-call font resources and preserves the core's refusal" do
-    font = described_class.font(id: "Primary", bytes: "\0\xFF".b).freeze
-    options = { fonts: [font].freeze, fallback_order: ["Primary"].freeze }.freeze
+    options = { fonts: [described_class.font(id: "Primary", bytes: "\0\xFF".b)], fallback_order: ["Primary"] }
     expect { runtime.render({}, formula_contract: identity, options: options) }
-      .to raise_error(Logifos::EngineError) { |e| expect([e.code, e.path]).to eq(%w[NOT_IMPLEMENTED /options/fonts]) }
+      .to raise_error(Logifos::EngineError) do |error|
+        expect([error.code, error.path]).to eq(["UNSUPPORTED_CONTRACT", "/formula_contract"])
+      end
   end
 
   def repeat_requests(other)
@@ -113,6 +138,6 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
   it "reuses independent contexts after repeated success and refusal frees" do
     other = described_class.new(library_path: library_path)
     repeat_requests(other)
-    expect(other.negotiate.fetch("kind")).to eq("capabilities")
+    expect(other.negotiate.kind).to eq("capabilities")
   end
 end

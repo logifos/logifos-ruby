@@ -1,0 +1,183 @@
+# frozen_string_literal: true
+
+module Logifos
+  # The Formula contract identity a parse records and a render asserts: the
+  # contract's origin, upstream revision, schema path and SHA-256.
+  class ContractIdentity
+    FIELDS = %w[origin revision schema_path sha256].freeze
+
+    attr_reader :origin, :revision, :schema_path, :sha256
+
+    def self.from_wire(hash)
+      unless hash.is_a?(Hash) && hash.keys.sort == FIELDS && hash.values.all?(String)
+        raise ProtocolError, "the contract identity is malformed"
+      end
+
+      new(**hash.transform_keys(&:to_sym))
+    end
+
+    def initialize(origin:, revision:, schema_path:, sha256:)
+      @origin = origin
+      @revision = revision
+      @schema_path = schema_path
+      @sha256 = sha256
+      freeze
+    end
+
+    def to_h
+      { origin: origin, revision: revision, schema_path: schema_path, sha256: sha256 }
+    end
+
+    def ==(other)
+      other.is_a?(ContractIdentity) && to_h == other.to_h
+    end
+    alias eql? ==
+
+    def hash
+      [self.class, to_h].hash
+    end
+  end
+
+  # The per-call resource ceilings the engine advertises, by name.
+  class Limits
+    NAMES = %i[
+      request_bytes json_depth source_bytes tree_nodes tree_depth font_count
+      font_bytes total_font_bytes response_bytes glyphs
+    ].freeze
+
+    attr_reader(*NAMES)
+
+    def self.from_wire(hash)
+      unless hash.is_a?(Hash) && hash.keys.sort == NAMES.map(&:to_s).sort && hash.values.all?(Integer)
+        raise ProtocolError, "the limits are malformed"
+      end
+
+      new(**hash.transform_keys(&:to_sym))
+    end
+
+    # The ten advertised limits are the wire surface.
+    # rubocop:disable-next Metrics/MethodLength, Metrics/ParameterLists
+    def initialize(request_bytes: nil, json_depth: nil, source_bytes: nil, tree_nodes: nil, tree_depth: nil,
+                   font_count: nil, font_bytes: nil, total_font_bytes: nil, response_bytes: nil, glyphs: nil)
+      @request_bytes = request_bytes
+      @json_depth = json_depth
+      @source_bytes = source_bytes
+      @tree_nodes = tree_nodes
+      @tree_depth = tree_depth
+      @font_count = font_count
+      @font_bytes = font_bytes
+      @total_font_bytes = total_font_bytes
+      @response_bytes = response_bytes
+      @glyphs = glyphs
+      freeze
+    end
+
+    def to_h
+      { request_bytes: request_bytes, json_depth: json_depth, source_bytes: source_bytes,
+        tree_nodes: tree_nodes, tree_depth: tree_depth, font_count: font_count,
+        font_bytes: font_bytes, total_font_bytes: total_font_bytes,
+        response_bytes: response_bytes, glyphs: glyphs }
+    end
+  end
+
+  # What the engine advertises: its operations, outputs, the pinned Formula
+  # contract and the per-call limits.
+  class Capabilities
+    FIELDS = %w[
+      kind abi_versions schema_versions implemented_operations outputs
+      formula_contract syntax_contract limits
+    ].freeze
+    ARRAYS = %w[abi_versions schema_versions implemented_operations outputs].freeze
+
+    attr_reader :kind, :abi_versions, :schema_versions, :implemented_operations, :outputs,
+                :formula_contract, :syntax_contract, :limits
+
+    def self.from_wire(hash)
+      raise ProtocolError, "the capabilities result is malformed" unless shape?(hash)
+
+      new(kind: hash["kind"], abi_versions: hash["abi_versions"], schema_versions: hash["schema_versions"],
+          implemented_operations: hash["implemented_operations"], outputs: hash["outputs"],
+          formula_contract: ContractIdentity.from_wire(hash["formula_contract"]),
+          syntax_contract: syntax_contract(hash), limits: Limits.from_wire(hash["limits"]))
+    end
+
+    def self.shape?(hash)
+      hash.is_a?(Hash) && hash.keys.sort == FIELDS.sort && hash["kind"] == "capabilities" && fields?(hash)
+    end
+    private_class_method :shape?
+
+    def self.fields?(hash)
+      ARRAYS.all? { |name| hash[name].is_a?(Array) } && identities?(hash)
+    end
+    private_class_method :fields?
+
+    def self.identities?(hash)
+      hash["formula_contract"].is_a?(Hash) && hash["limits"].is_a?(Hash) &&
+        (hash["syntax_contract"].nil? || hash["syntax_contract"].is_a?(Hash))
+    end
+    private_class_method :identities?
+
+    def self.syntax_contract(hash)
+      hash["syntax_contract"] && ContractIdentity.from_wire(hash["syntax_contract"])
+    end
+    private_class_method :syntax_contract
+
+    # The eight wire fields are the capability surface.
+    # rubocop:disable-next Metrics/ParameterLists
+    def initialize(kind:, abi_versions:, schema_versions:, implemented_operations:, outputs:,
+                   formula_contract:, syntax_contract:, limits:)
+      @kind = kind
+      @abi_versions = abi_versions.freeze
+      @schema_versions = schema_versions.freeze
+      @implemented_operations = implemented_operations.freeze
+      @outputs = outputs.freeze
+      @formula_contract = formula_contract
+      @syntax_contract = syntax_contract
+      @limits = limits
+      freeze
+    end
+  end
+
+  # The result of a parse: the Formula wire model and the contract it was
+  # encoded against.
+  class ParsedFormula
+    attr_reader :model, :formula_contract
+
+    def self.from_wire(hash)
+      unless hash.is_a?(Hash) && hash.keys.sort == %w[formula_contract model] &&
+             hash["model"].is_a?(Hash) && hash["formula_contract"].is_a?(Hash)
+        raise ProtocolError, "the parse result is malformed"
+      end
+
+      new(model: hash["model"], formula_contract: ContractIdentity.from_wire(hash["formula_contract"]))
+    end
+
+    def initialize(model:, formula_contract:)
+      @model = model
+      @formula_contract = formula_contract
+      freeze
+    end
+  end
+
+  # The result of a render: the SVG document.
+  class SvgResult
+    attr_reader :svg
+
+    def self.from_wire(hash)
+      unless hash.is_a?(Hash) && hash.keys == ["svg"] && hash["svg"].is_a?(String)
+        raise ProtocolError, "the render result is malformed"
+      end
+
+      new(hash["svg"])
+    end
+
+    def initialize(svg)
+      @svg = svg
+      freeze
+    end
+
+    def to_s
+      svg
+    end
+  end
+end

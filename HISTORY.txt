@@ -51,3 +51,20 @@ YAML file.
   empty file changes nothing. `Logifos::ConfigError` names an unknown field or
   an unsupported version; the engine validates every constant name and value
   inside and refuses typed with the field's path.
+
+== Logifos 0.1.31
+
+Operation results are typed objects with readers — no hash key access.
+
+* `NativeRuntime#negotiate` returns `Logifos::Capabilities`: `kind`,
+  `abi_versions`, `schema_versions`, `implemented_operations`, `outputs`,
+  `formula_contract` (a `Logifos::ContractIdentity`), `syntax_contract` and
+  `limits` (a `Logifos::Limits` with one reader per limit name).
+* `NativeRuntime#parse(mathml)` is new and returns a `Logifos::ParsedFormula`
+  (`model`, `formula_contract`).
+* `NativeRuntime#render`, `#render_mathml` and `Logifos.render` return a
+  `Logifos::SvgResult` whose `svg` is the document. `formula_contract:`
+  accepts a `Logifos::ContractIdentity` or its Hash.
+* The low-level `request` and `request_bytes` keep returning the raw result
+  hash. A result that does not match its expected shape raises
+  `Logifos::ProtocolError`.
