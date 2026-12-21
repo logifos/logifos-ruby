@@ -54,6 +54,12 @@ module Logifos
       ParsedFormula.from_wire(request(parse_envelope(mathml, options)))
     end
 
+    # Parses a LaTeX source document through plurimath's conversion boundary
+    # into the same Formula wire model the MathML parse returns.
+    def parse_latex(latex, options: {})
+      ParsedFormula.from_wire(request(parse_envelope(latex, options, format: "latex")))
+    end
+
     def render(formula_model, formula_contract:, format: :svg, options: {}, config: nil)
       contract = formula_contract.is_a?(ContractIdentity) ? formula_contract.to_h : formula_contract
       SvgResult.from_wire(
@@ -77,6 +83,19 @@ module Logifos
       )
     end
 
+    # Renders a LaTeX source document end to end: the parse converts it
+    # through plurimath's boundary, then renders the model under the contract
+    # the parse returned with the caller's fonts.
+    def render_latex(latex, fonts:, format: :svg, options: {}, config: nil)
+      parsed = parse_latex(latex)
+      render(
+        parsed.model,
+        formula_contract: parsed.formula_contract,
+        format: format,
+        options: render_options(Config.resolve(options, config), fonts)
+      )
+    end
+
     # Encodes supplied bytes without loading a font or asserting its validity.
     def self.font(id:, bytes:, face_index: 0)
       raise ArgumentError, "font bytes must be a String" unless bytes.is_a?(String)
@@ -87,8 +106,8 @@ module Logifos
 
     private
 
-    def parse_envelope(mathml, options)
-      envelope("parse", options).merge(format: "mathml", source: mathml.to_s)
+    def parse_envelope(source, options, format: "mathml")
+      envelope("parse", options).merge(format: format, source: source.to_s)
     end
 
     def render_options(options, fonts)

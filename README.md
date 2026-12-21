@@ -86,6 +86,16 @@ result = runtime.render_mathml("<math><mi>x</mi></math>", fonts: fonts)
 puts result.svg
 ```
 
+`runtime.parse_latex(latex)` and `runtime.render_latex(latex, fonts:, ...)`
+read LaTeX: the parse converts the source through plurimath's boundary into
+the same Formula model, and `render_latex` renders under the contract its
+parse returned:
+
+```ruby
+result = runtime.render_latex("x + 1", fonts: fonts)
+puts result.svg
+```
+
 `Logifos.render` accepts the render arguments plus `library_path:` for an
 external engine. Retain a `NativeRuntime` for repeated calls.
 
