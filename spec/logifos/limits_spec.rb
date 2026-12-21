@@ -8,7 +8,7 @@ RSpec.describe Logifos::Limits, :aggregate_failures do
       "request_bytes" => 8_388_608, "json_depth" => 32, "source_bytes" => 65_536,
       "tree_nodes" => 100_000, "tree_depth" => 128, "font_count" => 16,
       "font_bytes" => 4_194_304, "total_font_bytes" => 4_194_304,
-      "response_bytes" => 1_048_576, "glyphs" => 100_000
+      "response_bytes" => 8_388_608, "glyphs" => 100_000, "batch_items" => 1_024
     }
   end
 

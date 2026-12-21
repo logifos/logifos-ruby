@@ -42,7 +42,7 @@ module Logifos
   class Limits
     NAMES = %i[
       request_bytes json_depth source_bytes tree_nodes tree_depth font_count
-      font_bytes total_font_bytes response_bytes glyphs
+      font_bytes total_font_bytes response_bytes glyphs batch_items
     ].freeze
 
     attr_reader(*NAMES)
@@ -55,10 +55,11 @@ module Logifos
       new(**hash.transform_keys(&:to_sym))
     end
 
-    # The ten advertised limits are the wire surface.
+    # The eleven advertised limits are the wire surface.
     # rubocop:disable-next Metrics/MethodLength, Metrics/ParameterLists
     def initialize(request_bytes: nil, json_depth: nil, source_bytes: nil, tree_nodes: nil, tree_depth: nil,
-                   font_count: nil, font_bytes: nil, total_font_bytes: nil, response_bytes: nil, glyphs: nil)
+                   font_count: nil, font_bytes: nil, total_font_bytes: nil, response_bytes: nil, glyphs: nil,
+                   batch_items: nil)
       @request_bytes = request_bytes
       @json_depth = json_depth
       @source_bytes = source_bytes
@@ -69,6 +70,7 @@ module Logifos
       @total_font_bytes = total_font_bytes
       @response_bytes = response_bytes
       @glyphs = glyphs
+      @batch_items = batch_items
       freeze
     end
 
@@ -76,7 +78,7 @@ module Logifos
       { request_bytes: request_bytes, json_depth: json_depth, source_bytes: source_bytes,
         tree_nodes: tree_nodes, tree_depth: tree_depth, font_count: font_count,
         font_bytes: font_bytes, total_font_bytes: total_font_bytes,
-        response_bytes: response_bytes, glyphs: glyphs }
+        response_bytes: response_bytes, glyphs: glyphs, batch_items: batch_items }
     end
   end
 

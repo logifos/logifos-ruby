@@ -66,4 +66,27 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
     expect { runtime.render_mathml("<math><mi>x</mi>", fonts: fonts) }
       .to raise_error(Logifos::EngineError)
   end
+
+  it "parses LaTeX into a typed formula with its contract identity" do
+    runtime = described_class.new(library_path: library_path)
+    parsed = runtime.parse_latex("x + 1")
+
+    expect(parsed).to be_a(Logifos::ParsedFormula)
+    expect(parsed.formula_contract).to be_a(Logifos::ContractIdentity)
+  end
+
+  it "renders a LaTeX source end to end through the caller's fonts" do
+    runtime = described_class.new(library_path: library_path)
+    result = runtime.render_latex("x + 1", fonts: stix_fonts)
+
+    expect(result).to be_a(Logifos::SvgResult)
+    expect(result.svg).to include("<svg", "viewBox")
+  end
+
+  it "raises the typed core refusal when the LaTeX is invalid" do
+    runtime = described_class.new(library_path: library_path)
+
+    expect { runtime.parse_latex("\\frac{a}{") }
+      .to raise_error(Logifos::EngineError) { |e| expect([e.code, e.path]).to eq(%w[INVALID_SOURCE /source]) }
+  end
 end
