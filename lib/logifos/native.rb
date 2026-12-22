@@ -35,15 +35,22 @@ module Logifos
         loaded
       end
 
-      # rake-compiler installs the extension under the running Ruby's
-      # version directory; a source install puts it on the load path flat.
+      # Ruby 3.2 and 3.3 refuse `require` in a non-main Ractor: rubygems'
+      # activation monitor, and under Bundler Ruby 3.3's bundled_gems patch
+      # (a define_method block) raise. Rubygems keeps the original as
+      # `gem_original_require`, and the ractor-safe extension (it defines no
+      # constants) loads through it.
       def load_extension
         require_extension
       rescue Ractor::IsolationError
-        # Ruby 3.2 and 3.3 wrap `require` in rubygems' activation monitor,
-        # which a non-main Ractor may not touch; rubygems keeps the original
-        # as `gem_original_require`, and the ractor-safe extension (it
-        # defines no constants) loads through it.
+        original_require_extension
+      rescue RuntimeError => e
+        raise unless e.message.include?("different Ractor")
+
+        original_require_extension
+      end
+
+      def original_require_extension
         return :unavailable unless respond_to?(:gem_original_require, true)
 
         load_through_original_require
