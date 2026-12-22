@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
-require "digest"
+# `digest/sha2` is required eagerly: `Digest::SHA256`'s const_missing would
+# require it lazily inside a Ractor, which Ruby 3.2 and 3.3 forbid.
+require "digest/sha2"
 require "json"
 require_relative "native_library"
 require_relative "response"

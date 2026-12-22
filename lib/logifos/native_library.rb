@@ -76,8 +76,8 @@ module Logifos
 
     def queries
       if @api
-        [@api.logifos_abi_version, @api.logifos_schema_version, @api.logifos_engine_version.dup.freeze,
-         @api.logifos_features]
+        [@api[:abi_version].call, @api[:schema_version].call, @api[:engine_version].call.dup.freeze,
+         @api[:features].call]
       else
         [Native.abi_version, Native.schema_version, Native.engine_version.dup.freeze, Native.features]
       end
@@ -96,18 +96,20 @@ module Logifos
       raise LibraryError, "library_path must name a readable library by absolute path"
     end
 
+    # The entry points as FFI::Function values, not a module extended with
+    # FFI::Library: binding a module sets module instance variables, which a
+    # non-main Ractor may not do (Ractor::IsolationError).
     def bind_library
-      path = library_path
-      Module.new do
-        extend FFI::Library
-
-        ffi_lib path
-        QUERY_TYPES.each do |name, type|
-          attach_function :"logifos_#{name}", [], type
-        end
-        attach_function :logifos_request_v1, %i[pointer size_t pointer], :uint32
-        attach_function :logifos_buffer_free_v1, [NativeBuffer.by_value], :void
+      library = FFI::DynamicLibrary.open(library_path, FFI::DynamicLibrary::RTLD_NOW)
+      bindings = QUERY_TYPES.to_h do |name, type|
+        [name, FFI::Function.new(type, [], library.find_function("logifos_#{name}"))]
       end
+      bindings.merge(
+        request_v1: FFI::Function.new(:uint32, %i[pointer size_t pointer],
+                                      library.find_function("logifos_request_v1")),
+        buffer_free_v1: FFI::Function.new(:void, [FFI::StructByValue.new(NativeBuffer)],
+                                          library.find_function("logifos_buffer_free_v1"))
+      )
     end
 
     def check_compatibility(required)
@@ -119,15 +121,15 @@ module Logifos
     end
 
     def release(buffer)
-      @api.logifos_buffer_free_v1(buffer)
-      buffer[:ptr] = FFI::Pointer::NULL
+      @api[:buffer_free_v1].call(buffer)
+      buffer[:ptr] = FFI::Pointer.new(0)
       buffer[:len] = 0
     end
 
     def exchange_buffer(input, length)
       buffer = NativeBuffer.new
       begin
-        status = @api.logifos_request_v1(input, length, buffer)
+        status = @api[:request_v1].call(input, length, buffer)
         raise TransportError, status unless status.zero?
         raise ProtocolError, "native library returned a null response" if buffer[:ptr].null?
 

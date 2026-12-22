@@ -68,3 +68,20 @@ Operation results are typed objects with readers — no hash key access.
 * The low-level `request` and `request_bytes` keep returning the raw result
   hash. A result that does not match its expected shape raises
   `Logifos::ProtocolError`.
+
+== Logifos 0.1.33
+
+Ractor safety: Logifos works inside Ruby Ractors, on both tiers.
+
+* The ffi cdylib tier binds through FFI::DynamicLibrary and FFI::Function
+  instead of a module extended with FFI::Library, which sets module instance
+  variables a non-main Ractor may not set. A NativeRuntime can be created and
+  used inside a Ractor.
+* The lazy extension load is Ractor-aware: the state cache is filled by the
+  main Ractor only, and on Ruby 3.2 and 3.3 — where RubyGems refuses `require`
+  in a non-main Ractor — the loader falls back to the original require, so
+  the extension loads on first use inside a Ractor too.
+* `digest/sha2` is required eagerly so `NativeRuntime.font` works inside a
+  Ractor on Ruby 3.2 and 3.3.
+* `spec/logifos/ractor_spec.rb` covers the ffi tier, the extension tier,
+  parallel Ractors and the first-use load.

@@ -67,6 +67,7 @@ RSpec/BeforeAfterAll:
 RSpec/DescribeClass:
   Exclude:
     - spec/package_smoke_spec.rb
+    - spec/logifos/ractor_spec.rb
 
 RSpec/ExampleLength:
   Exclude:
