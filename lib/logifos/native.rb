@@ -25,23 +25,53 @@ module Logifos
       private
 
       def native_load!
-        return @native_state unless @native_state == :pending
+        state = @native_state
+        return state unless state == :pending
 
-        @native_state = load_extension
+        loaded = load_extension
+        # A non-main Ractor may not set module instance variables, so only
+        # the main Ractor fills the cache.
+        @native_state = loaded if Ractor.current == Ractor.main
+        loaded
       end
 
       # rake-compiler installs the extension under the running Ruby's
       # version directory; a source install puts it on the load path flat.
       def load_extension
-        require "logifos/#{RUBY_VERSION.split(".").take(2).join(".")}/logifos_native"
-        :loaded
-      rescue LoadError
-        begin
-          require "logifos/logifos_native"
-          :loaded
+        require_extension
+      rescue Ractor::IsolationError
+        # Ruby 3.2 and 3.3 wrap `require` in rubygems' activation monitor,
+        # which a non-main Ractor may not touch; rubygems keeps the original
+        # as `gem_original_require`, and the ractor-safe extension (it
+        # defines no constants) loads through it.
+        return :unavailable unless respond_to?(:gem_original_require, true)
+
+        load_through_original_require
+      end
+
+      def require_extension
+        native_paths.each do |path|
+          require path
+          return :loaded
         rescue LoadError
-          :unavailable
+          next
         end
+        :unavailable
+      end
+
+      def load_through_original_require
+        native_paths.each do |path|
+          gem_original_require(path)
+          return :loaded
+        rescue LoadError
+          next
+        end
+        :unavailable
+      end
+
+      def native_paths
+        ["logifos/#{RUBY_VERSION.split(".").take(2).join(".")}/logifos_native",
+         "logifos/logifos_native"]
       end
     end
   end

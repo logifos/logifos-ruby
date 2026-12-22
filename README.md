@@ -35,8 +35,25 @@ puts runtime.library.engine_version
 No result is read by hash key: every result of an operation is a typed object
 with readers.
 
-The extension is declared Ractor-safe: a request hands Ruby its response
-bytes and retains nothing between calls.
+## Ractors
+
+Each Ractor builds its own runtime — `Logifos::NativeRuntime.new` or a
+`Logifos.render` call — and keeps it: a runtime is not shared across Ractors.
+The engine keeps no mutable global state, the extension is declared Ractor-safe
+(a request hands Ruby its response bytes and retains nothing between calls),
+and the ffi cdylib tier binds through `FFI::DynamicLibrary` without
+module-level state, so Ractors negotiate, parse and render in parallel:
+
+```ruby
+results = Array.new(4) do
+  Ractor.new { Logifos::NativeRuntime.new.negotiate.implemented_operations }
+end.map { |ractor| ractor.respond_to?(:value) ? ractor.value : ractor.take }
+```
+
+The extension loads on first use, inside a Ractor too: on Ruby 3.2 and 3.3,
+where RubyGems refuses `require` in a non-main Ractor, the loader falls back to
+the original require (the extension defines no constants, so the load is
+allowed there).
 
 Fonts stay caller-side: pass the OpenType MATH faces per call
 (`options: { fallback_order:, fonts: }`). Building the source gem (the ruby
