@@ -77,6 +77,25 @@ RSpec.describe "Logifos with Ruby Ractors", :aggregate_failures, if: RACTOR_SPEC
     JSON.generate("abi_version" => 1, "schema_version" => 1, "ok" => true, "result" => capabilities_result)
   end
 
+  describe "the context architecture" do
+    def context_object_id
+      ractor_value(Ractor.new { Logifos::RactorSupport.fetch(:context) { Object.new }.object_id })
+    end
+
+    it "names the main Ractor only on the main Ractor" do
+      inside = ractor_value(Ractor.new { Logifos::RactorSupport.main_ractor? })
+
+      expect(Logifos::RactorSupport.main_ractor?).to be(true)
+      expect(inside).to be(false)
+    end
+
+    it "gives every Ractor its own context store" do
+      marks = Array.new(2) { context_object_id }
+
+      expect(marks.uniq.size).to eq(2)
+    end
+  end
+
   describe "the ffi cdylib tier" do
     it "binds the library and reads its queries inside a Ractor" do
       answers = NativeLibraryFixture.control { queries_inside_ractor(NativeLibraryFixture.path) }
@@ -133,7 +152,7 @@ RSpec.describe "Logifos with Ruby Ractors", :aggregate_failures, if: RACTOR_SPEC
       expect(models.uniq.size).to eq(1)
     end
 
-    it "loads the extension from a Ractor when the main Ractor never loaded it" do
+    it "resolves the extension at require time, so a worker reads the global state" do
       expect(fresh_process_ractor_negotiate).to eq("negotiate,parse,render,batch")
     end
   end

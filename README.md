@@ -37,12 +37,15 @@ with readers.
 
 ## Ractors
 
-Each Ractor builds its own runtime — `Logifos::NativeRuntime.new` or a
-`Logifos.render` call — and keeps it: a runtime is not shared across Ractors.
-The engine keeps no mutable global state, the extension is declared Ractor-safe
-(a request hands Ruby its response bytes and retains nothing between calls),
-and the ffi cdylib tier binds through `FFI::DynamicLibrary` without
-module-level state, so Ractors negotiate, parse and render in parallel:
+Ractor safety follows from the architecture, as parsanol-ruby's does. Global
+read-only content is shared: the loaded extension and its module functions,
+the frozen wire constants and the typed (frozen) results. Context state is not
+shared unless it is made shareable on purpose: each Ractor builds its own
+runtime — `Logifos::NativeRuntime.new` or a `Logifos.render` call — and keeps
+its library handle (the ffi cdylib tier binds through `FFI::DynamicLibrary`
+per instance, with no module-level state); `Logifos::RactorSupport` keeps the
+library's process-level memos in a per-Ractor store (`Thread.current[]`), so
+Ractors negotiate, parse and render in parallel:
 
 ```ruby
 results = Array.new(4) do
@@ -50,10 +53,13 @@ results = Array.new(4) do
 end.map { |ractor| ractor.respond_to?(:value) ? ractor.value : ractor.take }
 ```
 
-The extension loads on first use, inside a Ractor too: on Ruby 3.2 and 3.3,
-where RubyGems refuses `require` in a non-main Ractor, the loader falls back to
-the original require (the extension defines no constants, so the load is
-allowed there).
+The extension is global state that becomes read-only once resolved:
+`require "logifos"` resolves it on the main Ractor, so a worker only reads the
+resolved state (a Ractor-shareable symbol) and never writes a module instance
+variable. A load that does happen inside a worker still succeeds: on Ruby 3.2
+and 3.3, where RubyGems refuses `require` in a non-main Ractor, the loader
+falls back to the original require (the extension defines no constants, so
+the load is allowed there).
 
 Fonts stay caller-side: pass the OpenType MATH faces per call
 (`options: { fallback_order:, fonts: }`). Building the source gem (the ruby

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "logifos/version"
+require_relative "logifos/ractor_support"
 require_relative "logifos/config"
 require_relative "logifos/errors"
 require_relative "logifos/results"
