@@ -40,16 +40,23 @@ with readers.
 Ractor safety follows from the architecture, as parsanol-ruby's does. Global
 read-only content is shared: the loaded extension and its module functions,
 the frozen wire constants and the typed (frozen) results. Context state is not
-shared unless it is made shareable on purpose: each Ractor builds its own
-runtime — `Logifos::NativeRuntime.new` or a `Logifos.render` call — and keeps
-its library handle (the ffi cdylib tier binds through `FFI::DynamicLibrary`
-per instance, with no module-level state); `Logifos::RactorSupport` keeps the
-library's process-level memos in a per-Ractor store (`Thread.current[]`), so
-Ractors negotiate, parse and render in parallel:
+shared unless it is made shareable on purpose: `Logifos::Context` owns the
+operating state of a runtime — the engine handle (a `Logifos::NativeRuntime`
+binding its own library) and the options it was built with — and is complete
+on its own, so it can be created inside any Ractor. The ffi cdylib tier binds
+through `FFI::DynamicLibrary` per instance, with no module-level state;
+`Logifos::RactorSupport` keeps the library's context store per Ractor
+(`Thread.current[]`).
+
+The module-level API is a thin facade: each Ractor gets its own default
+`Context` (`Logifos.context`), and every operation (`negotiate`, `parse`,
+`parse_latex`, `render`, `render_mathml`, `render_latex`, `batch`,
+`render_many`) accepts an explicit `context:` instead. Nothing crosses a
+Ractor boundary:
 
 ```ruby
 results = Array.new(4) do
-  Ractor.new { Logifos::NativeRuntime.new.negotiate.implemented_operations }
+  Ractor.new { Logifos.negotiate.implemented_operations }
 end.map { |ractor| ractor.respond_to?(:value) ? ractor.value : ractor.take }
 ```
 
@@ -60,6 +67,12 @@ variable. A load that does happen inside a worker still succeeds: on Ruby 3.2
 and 3.3, where RubyGems refuses `require` in a non-main Ractor, the loader
 falls back to the original require (the extension defines no constants, so
 the load is allowed there).
+
+Dependencies: `ffi` is bound per `Context` (each library instance lives in
+the Ractor that created it); `json` is loaded eagerly at require time and its
+generator and parser run inside workers; `rb_sys` is build-time only (it
+compiles the extension at install). No dependency keeps module-level mutable
+state.
 
 Fonts stay caller-side: pass the OpenType MATH faces per call
 (`options: { fallback_order:, fonts: }`). Building the source gem (the ruby
@@ -133,7 +146,9 @@ shared options and font set. An outcome is the rendered SVG or that source's
 typed refusal, and a chunk refused a resource limit is retried per source.
 
 `Logifos.render` accepts the render arguments plus `library_path:` for an
-external engine. Retain a `NativeRuntime` for repeated calls.
+external engine or `context:` for an explicit `Logifos::Context`; without
+either it uses the per-Ractor default context (`Logifos.context`). Retain a
+`Context` (or a `NativeRuntime`) for repeated calls.
 
 Fonts and options belong to each call. To encode caller-owned bytes:
 
