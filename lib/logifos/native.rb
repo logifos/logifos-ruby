@@ -6,13 +6,20 @@ module Logifos
   # logifos-ffi `ruby` feature); this Ruby module only reports availability
   # and triggers the lazy load. The ffi-gem cdylib tier (NativeLibrary)
   # serves when the extension is absent.
+  #
+  # The loaded extension is global read-only content: once loaded, every
+  # Ractor reads the same state and calls the same module functions. The
+  # state is resolved once on the main Ractor (below), so a worker never
+  # loads it and never writes a module instance variable; a runtime's
+  # library handle is context state and stays in that Ractor.
   module Native
     @native_state = :pending
 
     class << self
-      # First call performs the lazy bundle load: binding the statically
-      # linked engine costs on startup, and `require "logifos"` must stay
-      # cheap for consumers that only configure up front.
+      # First call performs the lazy bundle load when the main Ractor has not
+      # resolved it yet: binding the statically linked engine costs on
+      # startup, and `require "logifos"` must stay cheap for consumers that
+      # only configure up front.
       def available?
         native_load!
         extension_loaded?
@@ -29,9 +36,9 @@ module Logifos
         return state unless state == :pending
 
         loaded = load_extension
-        # A non-main Ractor may not set module instance variables, so only
-        # the main Ractor fills the cache.
-        @native_state = loaded if Ractor.current == Ractor.main
+        # A non-main Ractor may not set module instance variables; the state
+        # is a symbol (Ractor-shareable), so a worker only reports it.
+        @native_state = loaded if RactorSupport.main_ractor?
         loaded
       end
 
@@ -83,3 +90,9 @@ module Logifos
     end
   end
 end
+
+# Resolve the extension on the main Ractor when logifos/native is loaded
+# there: requiring a native extension from a non-main Ractor is an
+# IsolationError on older Rubies, so a worker only observes the resolved
+# state.
+Logifos::Native.available? if Logifos::RactorSupport.main_ractor?
