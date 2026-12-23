@@ -26,7 +26,8 @@ module NativeLibraryFixture
     "LOGIFOS_FIXTURE_FEATURES" => "3",
     "LOGIFOS_FIXTURE_ENGINE_VERSION" => "9.0.0",
     "LOGIFOS_FIXTURE_STATUS" => "0",
-    "LOGIFOS_FIXTURE_RESPONSE_HEX" => ""
+    "LOGIFOS_FIXTURE_RESPONSE_HEX" => "",
+    "LOGIFOS_FIXTURE_RESPONSES_HEX" => ""
   }.freeze
 
   class << self
@@ -36,7 +37,9 @@ module NativeLibraryFixture
     end
 
     # Answers the library gives inside the block (the defaults, overridden by
-    # `answers`, e.g. `status: 2`), with the recorded calls zeroed first.
+    # `answers`, e.g. `status: 2`, or `responses_hex: "a;b"` for one response
+    # per call in sequence, the last repeating), with the recorded calls
+    # zeroed first.
     def control(**answers)
       settings = DEFAULTS.merge(answers.transform_keys { |key| "LOGIFOS_FIXTURE_#{key.to_s.upcase}" })
       with_environment(settings) do

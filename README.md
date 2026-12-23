@@ -113,6 +113,19 @@ result = runtime.render_latex("x + 1", fonts: fonts)
 puts result.svg
 ```
 
+`runtime.batch(items, options: {})` runs a list of `parse`/`render` items under
+one shared options block and returns a `Logifos::BatchResult` whose `items` are
+`Logifos::BatchOutcome` values in request order. An outcome answers `ok?` and
+carries `result` (a `ParsedFormula` or `SvgResult`) or `error` (a
+`Logifos::ErrorDetails` with `code`, `message`, `path` and `stage`); a refused
+item never stops the others.
+
+`runtime.render_many(sources, fonts:, format: :svg, options: {}, config: nil,
+notation: :mathml)` parses and renders many sources in batches of 64, in source
+order: a batch parse under the limits alone, then a batch render under the
+shared options and font set. An outcome is the rendered SVG or that source's
+typed refusal, and a chunk refused a resource limit is retried per source.
+
 `Logifos.render` accepts the render arguments plus `library_path:` for an
 external engine. Retain a `NativeRuntime` for repeated calls.
 

@@ -182,4 +182,103 @@ module Logifos
       svg
     end
   end
+
+  # One batch item's typed refusal: code, message, JSON path and stage.
+  class ErrorDetails
+    FIELDS = %w[code message path stage].freeze
+
+    attr_reader :code, :message, :path, :stage
+
+    def self.from_wire(hash)
+      unless hash.is_a?(Hash) && hash.keys.sort == FIELDS && hash.values.all?(String)
+        raise ProtocolError, "the error details are malformed"
+      end
+
+      new(**hash.transform_keys(&:to_sym))
+    end
+
+    def initialize(code:, message:, path:, stage:)
+      @code = code
+      @message = message
+      @path = path
+      @stage = stage
+      freeze
+    end
+  end
+
+  # One batch item's outcome: its typed result, or its typed refusal.
+  class BatchOutcome
+    attr_reader :result, :error
+
+    def self.from_wire(hash)
+      raise ProtocolError, "the batch outcome is malformed" unless hash.is_a?(Hash)
+      return new(success: true, result: result_from_wire(hash["result"]), error: nil) if success?(hash)
+      return refusal(hash["error"]) if refusal?(hash)
+
+      raise ProtocolError, "the batch outcome is malformed"
+    end
+
+    # A failed outcome carrying an EngineError's details.
+    def self.failure(error)
+      new(success: false, result: nil,
+          error: ErrorDetails.new(code: error.code, message: error.message, path: error.path, stage: error.stage))
+    end
+
+    def self.success?(hash)
+      hash["ok"] == true && hash.keys.sort == %w[ok result]
+    end
+    private_class_method :success?
+
+    def self.refusal?(hash)
+      hash["ok"] == false && hash.keys.sort == %w[error ok]
+    end
+    private_class_method :refusal?
+
+    def self.refusal(details)
+      new(success: false, result: nil, error: ErrorDetails.from_wire(details))
+    end
+    private_class_method :refusal
+
+    def self.result_from_wire(hash)
+      raise ProtocolError, "the batch outcome is malformed" unless hash.is_a?(Hash)
+
+      if hash.keys == ["svg"]
+        SvgResult.from_wire(hash)
+      elsif hash.keys.sort == %w[formula_contract model]
+        ParsedFormula.from_wire(hash)
+      else
+        raise ProtocolError, "the batch outcome is malformed"
+      end
+    end
+    private_class_method :result_from_wire
+
+    def initialize(success:, result:, error:)
+      @ok = success
+      @result = result
+      @error = error
+      freeze
+    end
+
+    def ok?
+      @ok
+    end
+  end
+
+  # One outcome per batch item, in request order.
+  class BatchResult
+    attr_reader :items
+
+    def self.from_wire(hash)
+      unless hash.is_a?(Hash) && hash.keys == ["items"] && hash["items"].is_a?(Array)
+        raise ProtocolError, "the batch result is malformed"
+      end
+
+      new(items: hash["items"].map { |item| BatchOutcome.from_wire(item) })
+    end
+
+    def initialize(items:)
+      @items = items.freeze
+      freeze
+    end
+  end
 end

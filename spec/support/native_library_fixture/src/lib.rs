@@ -3,8 +3,9 @@
 //! with the calls received readable through `logifos_fixture_state`.
 //!
 //! Every answer is read on each call, so a spec can change the behaviour
-//! between calls. The recorded state belongs to the process;
-//! `logifos_fixture_reset` zeroes it.
+//! between calls; `LOGIFOS_FIXTURE_RESPONSES_HEX` answers a call sequence
+//! (semicolon-separated, the last repeating) when set. The recorded state
+//! belongs to the process; `logifos_fixture_reset` zeroes it.
 
 use std::cell::RefCell;
 use std::ffi::{c_char, CString};
@@ -31,7 +32,9 @@ static ALLOCATED_PTR: AtomicUsize = AtomicUsize::new(0);
 static ALLOCATED_LEN: AtomicUsize = AtomicUsize::new(0);
 static FREED_PTR: AtomicUsize = AtomicUsize::new(0);
 static FREED_LEN: AtomicUsize = AtomicUsize::new(0);
+static SEQUENCE: AtomicUsize = AtomicUsize::new(0);
 static LAST_INPUT_HEX: Mutex<String> = Mutex::new(String::new());
+static INPUTS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 fn answer(name: &str, default: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| default.to_owned())
@@ -44,14 +47,30 @@ fn number(name: &str, default: u64) -> u64 {
         .unwrap_or(default)
 }
 
-fn hex(name: &str) -> Vec<u8> {
-    let text = answer(name, "");
+fn decode_hex(text: &str) -> Vec<u8> {
     if !text.is_ascii() || !text.len().is_multiple_of(2) {
         return Vec::new();
     }
     (0..text.len() / 2)
         .map(|index| u8::from_str_radix(&text[index * 2..index * 2 + 2], 16).unwrap_or(0))
         .collect()
+}
+
+fn hex(name: &str) -> Vec<u8> {
+    decode_hex(&answer(name, ""))
+}
+
+/// The response for this call: the next entry of `LOGIFOS_FIXTURE_RESPONSES_HEX`
+/// (semicolon-separated, the last repeating) when set, else the single
+/// `LOGIFOS_FIXTURE_RESPONSE_HEX`.
+fn response() -> Vec<u8> {
+    let sequence = answer("LOGIFOS_FIXTURE_RESPONSES_HEX", "");
+    if sequence.is_empty() {
+        return hex("LOGIFOS_FIXTURE_RESPONSE_HEX");
+    }
+    let responses: Vec<&str> = sequence.split(';').collect();
+    let index = SEQUENCE.fetch_add(1, Ordering::SeqCst).min(responses.len() - 1);
+    decode_hex(responses[index])
 }
 
 fn to_hex(bytes: &[u8]) -> String {
@@ -112,9 +131,14 @@ pub unsafe extern "C" fn logifos_request_v1(
     } else {
         std::slice::from_raw_parts(input, len).to_vec()
     };
+    let input_hex = to_hex(&bytes);
     *LAST_INPUT_HEX
         .lock()
-        .expect("the input record is not poisoned") = to_hex(&bytes);
+        .expect("the input record is not poisoned") = input_hex.clone();
+    INPUTS
+        .lock()
+        .expect("the inputs record is not poisoned")
+        .push(input_hex);
 
     let status = number("LOGIFOS_FIXTURE_STATUS", 0) as u32;
     if status != 0 {
@@ -126,7 +150,7 @@ pub unsafe extern "C" fn logifos_request_v1(
     if LIVE_PTR.load(Ordering::SeqCst) != 0 {
         LEAKS.fetch_add(1, Ordering::SeqCst);
     }
-    let mut response = hex("LOGIFOS_FIXTURE_RESPONSE_HEX").into_boxed_slice();
+    let mut response = response().into_boxed_slice();
     let buffer_ptr = response.as_mut_ptr();
     let buffer_len = response.len();
     std::mem::forget(response);
@@ -197,7 +221,14 @@ pub extern "C" fn logifos_fixture_state() -> *mut c_char {
         .lock()
         .expect("the input record is not poisoned")
         .clone();
-    let state = format!("{{{counters},{allocation},\"last_input_hex\":\"{input}\"}}");
+    let inputs = INPUTS
+        .lock()
+        .expect("the inputs record is not poisoned")
+        .iter()
+        .map(|hex| format!("\"{hex}\""))
+        .collect::<Vec<_>>()
+        .join(",");
+    let state = format!("{{{counters},{allocation},\"last_input_hex\":\"{input}\",\"inputs\":[{inputs}]}}");
     CString::new(state)
         .expect("the state holds no NUL")
         .into_raw()
@@ -227,11 +258,16 @@ pub extern "C" fn logifos_fixture_reset() {
         &ALLOCATED_LEN,
         &FREED_PTR,
         &FREED_LEN,
+        &SEQUENCE,
     ] {
         counter.store(0, Ordering::SeqCst);
     }
     LAST_INPUT_HEX
         .lock()
         .expect("the input record is not poisoned")
+        .clear();
+    INPUTS
+        .lock()
+        .expect("the inputs record is not poisoned")
         .clear();
 }
