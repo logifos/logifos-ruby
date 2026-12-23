@@ -4,6 +4,7 @@ require "fileutils"
 require "ffi"
 require "json"
 require "open3"
+require "tempfile"
 require "tmpdir"
 
 # The stand-in engine of spec/logifos/native_library_spec.rb: the C ABI of
@@ -20,13 +21,18 @@ module NativeLibraryFixture
             when /mswin|mingw/ then "logifos_fixture.dll"
             else "liblogifos_fixture.so"
             end
+  # Windows caps one environment variable at 32,767 characters, so a long
+  # response sequence travels in a file instead (RESPONSES_FILE).
+  ENVIRONMENT_LIMIT = 4096
   DEFAULTS = {
     "LOGIFOS_FIXTURE_ABI" => "1",
     "LOGIFOS_FIXTURE_SCHEMA" => "1",
     "LOGIFOS_FIXTURE_FEATURES" => "3",
     "LOGIFOS_FIXTURE_ENGINE_VERSION" => "9.0.0",
     "LOGIFOS_FIXTURE_STATUS" => "0",
-    "LOGIFOS_FIXTURE_RESPONSE_HEX" => ""
+    "LOGIFOS_FIXTURE_RESPONSE_HEX" => "",
+    "LOGIFOS_FIXTURE_RESPONSES_HEX" => "",
+    "LOGIFOS_FIXTURE_RESPONSES_FILE" => ""
   }.freeze
 
   class << self
@@ -36,13 +42,32 @@ module NativeLibraryFixture
     end
 
     # Answers the library gives inside the block (the defaults, overridden by
-    # `answers`, e.g. `status: 2`), with the recorded calls zeroed first.
+    # `answers`, e.g. `status: 2`, or `responses_hex: "a;b"` for one response
+    # per call in sequence, the last repeating), with the recorded calls
+    # zeroed first.
     def control(**answers)
       settings = DEFAULTS.merge(answers.transform_keys { |key| "LOGIFOS_FIXTURE_#{key.to_s.upcase}" })
+      file = long_sequence_file(settings)
       with_environment(settings) do
         observation.logifos_fixture_reset
         yield
       end
+    ensure
+      file&.close!
+    end
+
+    # A long response sequence moves to a temporary file the fixture reads.
+    def long_sequence_file(settings)
+      hex = settings["LOGIFOS_FIXTURE_RESPONSES_HEX"].to_s
+      return if hex.length <= ENVIRONMENT_LIMIT
+
+      file = Tempfile.new(["logifos-fixture-responses", ".hex"])
+      file.write(hex)
+      file.flush
+      file.close
+      settings["LOGIFOS_FIXTURE_RESPONSES_HEX"] = ""
+      settings["LOGIFOS_FIXTURE_RESPONSES_FILE"] = file.path
+      file
     end
 
     # What the library received since `control` began.

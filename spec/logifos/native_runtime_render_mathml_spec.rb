@@ -89,4 +89,35 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
     expect { runtime.parse_latex("\\frac{a}{") }
       .to raise_error(Logifos::EngineError) { |e| expect([e.code, e.path]).to eq(%w[INVALID_SOURCE /source]) }
   end
+
+  it "batches parse items into typed results in request order" do
+    items = [{ op: "parse", format: "mathml", source: "<math><mi>x</mi></math>" },
+             { op: "parse", format: "latex", source: "x + 1" }]
+    result = described_class.new(library_path: library_path).batch(items)
+
+    expect(result.items.map(&:ok?)).to eq([true, true])
+    expect(result.items.map(&:result)).to all(be_a(Logifos::ParsedFormula))
+  end
+
+  it "renders many sources in batches, keeping source order and per-item refusals" do
+    runtime = described_class.new(library_path: library_path)
+    outcomes = runtime.render_many(["x + 1", "\\frac{a}{", "y"], fonts: stix_fonts, notation: :latex)
+
+    expect_render_many_outcomes(outcomes)
+  end
+
+  def expect_render_many_outcomes(outcomes)
+    expect(outcomes.map(&:ok?)).to eq([true, false, true])
+    expect_rendered_svgs(outcomes)
+    expect(outcomes[1].result).to be_nil
+    expect_invalid_source(outcomes[1])
+  end
+
+  def expect_rendered_svgs(outcomes)
+    expect(outcomes.values_at(0, 2).map { |outcome| outcome.result.svg }).to all(include("<svg", "viewBox"))
+  end
+
+  def expect_invalid_source(outcome)
+    expect(outcome.error).to have_attributes(code: "INVALID_SOURCE", path: "/source")
+  end
 end

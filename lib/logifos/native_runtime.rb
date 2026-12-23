@@ -4,6 +4,7 @@
 # require it lazily inside a Ractor, which Ruby 3.2 and 3.3 forbid.
 require "digest/sha2"
 require "json"
+require_relative "batch"
 require_relative "native_library"
 require_relative "response"
 require_relative "results"
@@ -11,6 +12,8 @@ require_relative "results"
 module Logifos
   # A per-library context for the versioned JSON facade; it owns no font state.
   class NativeRuntime
+    include Batch
+
     BUFFER_V1 = 1
     JSON_V1 = 2
     RENDER = 4
