@@ -96,6 +96,24 @@ RSpec.describe "Logifos with Ruby Ractors", :aggregate_failures, if: RACTOR_SPEC
     end
   end
 
+  describe "the module-level facade in a worker" do
+    before { skip "the compiled extension is not available" unless Logifos::Native.available? }
+
+    it "runs the public API inside a Ractor with no setup" do
+      operations = ractor_value(Ractor.new { Logifos.context.negotiate.implemented_operations })
+
+      expect(operations).to include("negotiate", "parse", "render", "batch")
+    end
+
+    it "memoizes one default context per Ractor and keeps it out of workers" do
+      same = ractor_value(Ractor.new { Logifos.context.equal?(Logifos.context) })
+      worker_id = ractor_value(Ractor.new { Logifos.context.object_id })
+
+      expect(same).to be(true)
+      expect(worker_id).not_to eq(Logifos.context.object_id)
+    end
+  end
+
   describe "the ffi cdylib tier" do
     it "binds the library and reads its queries inside a Ractor" do
       answers = NativeLibraryFixture.control { queries_inside_ractor(NativeLibraryFixture.path) }
