@@ -60,16 +60,29 @@ fn hex(name: &str) -> Vec<u8> {
     decode_hex(&answer(name, ""))
 }
 
-/// The response for this call: the next entry of `LOGIFOS_FIXTURE_RESPONSES_HEX`
-/// (semicolon-separated, the last repeating) when set, else the single
+/// The response sequence: `LOGIFOS_FIXTURE_RESPONSES_FILE` when set (a long
+/// sequence outgrows the Windows environment size), else
+/// `LOGIFOS_FIXTURE_RESPONSES_HEX`.
+fn sequence() -> String {
+    let path = answer("LOGIFOS_FIXTURE_RESPONSES_FILE", "");
+    if !path.is_empty() {
+        return std::fs::read_to_string(path).unwrap_or_default();
+    }
+    answer("LOGIFOS_FIXTURE_RESPONSES_HEX", "")
+}
+
+/// The response for this call: the next entry of the sequence
+/// (semicolon-separated hex, the last repeating) when set, else the single
 /// `LOGIFOS_FIXTURE_RESPONSE_HEX`.
 fn response() -> Vec<u8> {
-    let sequence = answer("LOGIFOS_FIXTURE_RESPONSES_HEX", "");
-    if sequence.is_empty() {
+    let sequence = sequence();
+    if sequence.trim().is_empty() {
         return hex("LOGIFOS_FIXTURE_RESPONSE_HEX");
     }
-    let responses: Vec<&str> = sequence.split(';').collect();
-    let index = SEQUENCE.fetch_add(1, Ordering::SeqCst).min(responses.len() - 1);
+    let responses: Vec<&str> = sequence.trim().split(';').collect();
+    let index = SEQUENCE
+        .fetch_add(1, Ordering::SeqCst)
+        .min(responses.len() - 1);
     decode_hex(responses[index])
 }
 
@@ -228,7 +241,8 @@ pub extern "C" fn logifos_fixture_state() -> *mut c_char {
         .map(|hex| format!("\"{hex}\""))
         .collect::<Vec<_>>()
         .join(",");
-    let state = format!("{{{counters},{allocation},\"last_input_hex\":\"{input}\",\"inputs\":[{inputs}]}}");
+    let state =
+        format!("{{{counters},{allocation},\"last_input_hex\":\"{input}\",\"inputs\":[{inputs}]}}");
     CString::new(state)
         .expect("the state holds no NUL")
         .into_raw()
