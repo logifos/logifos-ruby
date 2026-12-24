@@ -17,7 +17,7 @@ jobs:
     outputs:
       result: ${{ steps.fetch.outputs.result }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # parsanol-ruby#205: the cross-gem build runs plain `cargo rustc`,
       # which re-resolves and rewrites the lock whenever the ext manifest's
@@ -45,7 +45,7 @@ jobs:
       matrix:
         ruby-platform: ${{ fromJSON(needs.ci-data.outputs.result).supported-ruby-platforms }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
         with:
@@ -79,7 +79,7 @@ jobs:
             "${{ steps.cross-gem.outputs.gem-path }}" "${{ matrix.ruby-platform }}")
           echo "gem-path=$gem_path" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cross-gem-${{ matrix.ruby-platform }}
           path: ${{ steps.linux-gnu.outputs.gem-path }}
@@ -91,13 +91,13 @@ jobs:
     needs: native
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: cross-gem-x86_64-linux
           path: pkg/
@@ -113,13 +113,13 @@ jobs:
     needs: native
     runs-on: ubuntu-22.04-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: cross-gem-aarch64-linux
           path: pkg/
@@ -135,13 +135,13 @@ jobs:
     needs: native
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: cross-gem-arm64-darwin
           path: pkg/
@@ -157,13 +157,13 @@ jobs:
     needs: native
     runs-on: macos-15-intel
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: cross-gem-x86_64-darwin
           path: pkg/
@@ -179,13 +179,13 @@ jobs:
     needs: native
     runs-on: windows-2025
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: cross-gem-x64-mingw-ucrt
           path: pkg/
@@ -201,13 +201,13 @@ jobs:
     needs: native
     runs-on: windows-11-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: cross-gem-aarch64-mingw-ucrt
           path: pkg/
@@ -221,7 +221,7 @@ jobs:
     name: Build source gem
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: oxidize-rb/actions/setup-ruby-and-rust@v1
         with:
@@ -233,7 +233,7 @@ jobs:
       - name: Build source gem
         run: bundle exec rake gem:native:any
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cross-gem-any
           path: pkg/*.gem
@@ -244,7 +244,7 @@ jobs:
     name: Build stub gem (x64-mingw32)
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
         with:

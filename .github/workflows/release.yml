@@ -62,7 +62,7 @@ jobs:
       sha: ${{ steps.version.outputs.sha }}
       release: ${{ steps.version.outputs.release }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -207,7 +207,7 @@ jobs:
     outputs:
       result: ${{ steps.fetch.outputs.result }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare-version.outputs.sha }}
 
@@ -238,7 +238,7 @@ jobs:
       matrix:
         ruby-platform: ${{ fromJSON(needs.ci-data.outputs.result).supported-ruby-platforms }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare-version.outputs.sha }}
 
@@ -279,7 +279,7 @@ jobs:
             "${{ steps.cross-gem.outputs.gem-path }}" "${{ matrix.ruby-platform }}")
           echo "gem-path=$gem_path" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cross-gem-${{ matrix.ruby-platform }}
           path: ${{ steps.linux-gnu.outputs.gem-path }}
@@ -296,7 +296,7 @@ jobs:
     if: needs.prepare-version.outputs.release == 'true'
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare-version.outputs.sha }}
 
@@ -310,7 +310,7 @@ jobs:
           mkdir -p pkg
           mv logifos-*-x64-mingw32.gem pkg/
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cross-gem-x64-mingw32
           path: pkg/*-x64-mingw32.gem
@@ -323,13 +323,13 @@ jobs:
     needs: build
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: cross-gem-x86_64-linux
           path: pkg/
@@ -345,13 +345,13 @@ jobs:
     needs: build
     runs-on: ubuntu-22.04-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: cross-gem-aarch64-linux
           path: pkg/
@@ -367,13 +367,13 @@ jobs:
     needs: build
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: cross-gem-arm64-darwin
           path: pkg/
@@ -389,13 +389,13 @@ jobs:
     needs: build
     runs-on: macos-15-intel
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: cross-gem-x86_64-darwin
           path: pkg/
@@ -411,13 +411,13 @@ jobs:
     needs: build
     runs-on: windows-2025
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: cross-gem-x64-mingw-ucrt
           path: pkg/
@@ -433,13 +433,13 @@ jobs:
     needs: build
     runs-on: windows-11-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: cross-gem-aarch64-mingw-ucrt
           path: pkg/
@@ -455,7 +455,7 @@ jobs:
     if: needs.prepare-version.outputs.release == 'true'
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare-version.outputs.sha }}
           fetch-depth: 0
@@ -467,7 +467,7 @@ jobs:
           cargo-cache: true
           cache-version: v2 # rs#305: stale ext caches masked real failures
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: cross-gem-*
           merge-multiple: true
