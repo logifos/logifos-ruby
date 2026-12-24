@@ -37,16 +37,22 @@ with readers.
 
 ## Ractors
 
-Ractor safety follows from the architecture, as parsanol-ruby's does. Global
-read-only content is shared: the loaded extension and its module functions,
-the frozen wire constants and the typed (frozen) results. Context state is not
-shared unless it is made shareable on purpose: `Logifos::Context` owns the
-operating state of a runtime — the engine handle (a `Logifos::NativeRuntime`
-binding its own library) and the options it was built with — and is complete
-on its own, so it can be created inside any Ractor. The ffi cdylib tier binds
-through `FFI::DynamicLibrary` per instance, with no module-level state;
-`Logifos::RactorSupport` keeps the library's context store per Ractor
-(`Thread.current[]`).
+Ractor safety follows from the architecture, as parsanol-ruby's does, with
+two kinds of state. **Global read-only content is shared:** the loaded
+extension and its module functions, the frozen wire constants, and the values
+the library deep-freezes and makes Ractor-shareable — the typed results
+(`Capabilities`, `ContractIdentity`, `ParsedFormula`, `SvgResult`,
+`ErrorDetails`, `BatchOutcome`, `BatchResult`), a `Logifos::Config`, and the
+font payload of `Logifos::NativeRuntime.font` — so a parse, a configuration or
+a font payload computed once can be handed to any Ractor without a copy.
+**Context state is per-Ractor:** `Logifos::Context` owns the operating state
+of a runtime — the engine handle (a `Logifos::NativeRuntime` binding its own
+library) and the options it was built with — and is complete on its own, so it
+can be created inside any Ractor. The ffi cdylib tier binds through
+`FFI::DynamicLibrary` per instance, with no module-level state;
+`Logifos::RactorSupport` keeps the context store per Ractor in Ruby's
+Ractor-local storage (`Ractor.current[]`), shared by the Ractor's threads and
+fibers and invisible to other Ractors.
 
 The module-level API is a thin facade: each Ractor gets its own default
 `Context` (`Logifos.context`), and every operation (`negotiate`, `parse`,
@@ -69,10 +75,10 @@ falls back to the original require (the extension defines no constants, so
 the load is allowed there).
 
 Dependencies: `ffi` is bound per `Context` (each library instance lives in
-the Ractor that created it); `json` is loaded eagerly at require time and its
-generator and parser run inside workers; `rb_sys` is build-time only (it
-compiles the extension at install). No dependency keeps module-level mutable
-state.
+the Ractor that created it); `json` and `digest/sha2` and `yaml` are loaded
+eagerly at require time and their parsers and generators run inside workers;
+`rb_sys` is build-time only (it compiles the extension at install). No
+dependency keeps module-level mutable state.
 
 Fonts stay caller-side: pass the OpenType MATH faces per call
 (`options: { fallback_order:, fonts: }`). Building the source gem (the ruby

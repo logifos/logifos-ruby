@@ -102,11 +102,14 @@ module Logifos
     end
 
     # Encodes supplied bytes without loading a font or asserting its validity.
+    # The returned payload hash is deep-frozen and Ractor-shareable: encode a
+    # font once and hand the same object to any Ractor.
     def self.font(id:, bytes:, face_index: 0)
       raise ArgumentError, "font bytes must be a String" unless bytes.is_a?(String)
 
       bytes = bytes.b
-      { id: id, sha256: Digest::SHA256.hexdigest(bytes), bytes_base64: [bytes].pack("m0"), face_index: face_index }
+      RactorSupport.deep_freeze({ id: id, sha256: Digest::SHA256.hexdigest(bytes),
+                                  bytes_base64: [bytes].pack("m0"), face_index: face_index })
     end
 
     private

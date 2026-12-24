@@ -4,12 +4,44 @@ require "json"
 require "logifos"
 require "open3"
 require "rbconfig"
+require "tempfile"
 require_relative "../support/native_library_fixture"
 
 # Ruby's Windows Ractor support is experimental and the parallel take/value
 # path hangs there (ruby/ruby scheduler); gate these specs to non-Windows,
 # as parsanol-ruby's ractor spec does.
 RACTOR_SPECS = RUBY_ENGINE == "ruby" && defined?(Ractor) && !/mswin|mingw|windows/.match?(RUBY_PLATFORM)
+
+# Shared read-only probes called from inside Ractor blocks, where only
+# constants and block parameters are visible.
+module RactorProbes
+  module_function
+
+  def context_ids_across_threads_and_fibers
+    [Logifos.context.object_id, Thread.new { Logifos.context.object_id }.value,
+     Fiber.new { Logifos.context.object_id }.resume]
+  end
+
+  def probe_ids_across_threads_and_fibers
+    probe = -> { Logifos::RactorSupport.fetch(:probe) { Object.new }.object_id }
+    [probe.call, Thread.new { probe.call }.value, Fiber.new { probe.call }.resume]
+  end
+
+  def render_with_font(path)
+    font = Logifos::NativeRuntime.font(id: "stix", bytes: File.binread(path))
+    Logifos.render_mathml("<math><mi>x</mi></math>", fonts: [font]).svg
+  end
+
+  def batch_in_worker(path)
+    Logifos::Context.new(library_path: path).batch([{ op: "render", formula: {}, output: "svg" }])
+  end
+
+  def render_many_in_worker(path)
+    context = Logifos::Context.new(library_path: path)
+    font = Logifos::NativeRuntime.font(id: "stix", bytes: "abc")
+    context.render_many(["<math><mi>x</mi></math>"], fonts: [font]).map { |outcome| outcome.result.svg }
+  end
+end
 
 RSpec.describe "Logifos with Ruby Ractors", :aggregate_failures, if: RACTOR_SPECS do
   # Ruby 4.0 removed Ractor#take in favour of #value.
@@ -57,6 +89,20 @@ RSpec.describe "Logifos with Ruby Ractors", :aggregate_failures, if: RACTOR_SPEC
     stdout.strip
   end
 
+  def font_path
+    ENV.fetch("LOGIFOS_FONT") do
+      sibling = File.expand_path("../../../logifos-rs/corpus/fonts/stix-two-math/STIXTwoMath-Regular.ttf", __dir__)
+      sibling if File.file?(sibling)
+    end
+  end
+
+  def design_path(content)
+    file = Tempfile.new(["logifos-design", ".yml"])
+    file.write(content)
+    file.close
+    file.path
+  end
+
   let(:fixture_path) { NativeLibraryFixture.path }
   let(:contract) do
     { "origin" => "https://example.invalid/formula", "revision" => "a" * 40,
@@ -94,6 +140,12 @@ RSpec.describe "Logifos with Ruby Ractors", :aggregate_failures, if: RACTOR_SPEC
 
       expect(marks.uniq.size).to eq(2)
     end
+
+    it "shares the per-Ractor store across the Ractor's threads and fibers" do
+      ids = ractor_value(Ractor.new { RactorProbes.probe_ids_across_threads_and_fibers })
+
+      expect(ids.uniq.size).to eq(1)
+    end
   end
 
   describe "the module-level facade in a worker" do
@@ -111,6 +163,21 @@ RSpec.describe "Logifos with Ruby Ractors", :aggregate_failures, if: RACTOR_SPEC
 
       expect(same).to be(true)
       expect(worker_id).not_to eq(Logifos.context.object_id)
+    end
+
+    it "renders a MathML document with a caller font inside a worker" do
+      skip "no grading font available (set LOGIFOS_FONT)" unless font_path
+
+      svg = ractor_value(Ractor.new(font_path) { |path| RactorProbes.render_with_font(path) })
+
+      expect(svg).to include("<svg", "viewBox")
+    end
+
+    it "gives one default context to the Ractor's threads and fibers" do
+      ids = ractor_value(Ractor.new { RactorProbes.context_ids_across_threads_and_fibers })
+
+      expect(ids.uniq.size).to eq(1)
+      expect(ids.first).not_to eq(Logifos.context.object_id)
     end
   end
 
@@ -172,6 +239,89 @@ RSpec.describe "Logifos with Ruby Ractors", :aggregate_failures, if: RACTOR_SPEC
 
     it "resolves the extension at require time, so a worker reads the global state" do
       expect(fresh_process_ractor_negotiate).to eq("negotiate,parse,render,batch")
+    end
+
+    it "renders in parallel worker Ractors to the same SVG" do
+      skip "no grading font available (set LOGIFOS_FONT)" unless font_path
+
+      svgs = Array.new(2) { ractor_value(Ractor.new(font_path) { |path| RactorProbes.render_with_font(path) }) }
+
+      expect(svgs.uniq.size).to eq(1)
+    end
+  end
+
+  describe "configuration in a worker" do
+    it "loads a YAML configuration inside a worker" do
+      path = design_path("spacing:\n  scale: 1.2\n")
+      config = ractor_value(Ractor.new(path) { |file| Logifos::Config.load(file) })
+
+      expect(config.to_h).to eq("version" => 1, "spacing" => { "scale" => 1.2 })
+      expect(Ractor.shareable?(config)).to be(true)
+    end
+  end
+
+  describe "the worker surface through the fixture cdylib" do
+    def batch_reply
+      JSON.generate("abi_version" => 1, "schema_version" => 1, "ok" => true,
+                    "result" => { "items" => [{ "ok" => true, "result" => { "svg" => "<svg/>" } }] })
+    end
+
+    def render_many_sequence
+      parse = JSON.generate("abi_version" => 1, "schema_version" => 1, "ok" => true, "result" =>
+        { "items" => [{ "ok" => true, "result" => { "model" => { "class" => "Math::Formula", "fields" => [] },
+                                                    "formula_contract" => contract } }] })
+      render = JSON.generate("abi_version" => 1, "schema_version" => 1, "ok" => true,
+                             "result" => { "items" => [{ "ok" => true, "result" => { "svg" => "<svg/>" } }] })
+      [parse, render].map { |body| body.unpack1("H*") }.join(";")
+    end
+
+    it "runs batch inside a worker" do
+      result = NativeLibraryFixture.control(response_hex: batch_reply.unpack1("H*")) do
+        ractor_value(Ractor.new(fixture_path) { |path| RactorProbes.batch_in_worker(path) })
+      end
+
+      expect(result.items.first.result).to be_a(Logifos::SvgResult)
+    end
+
+    it "runs render_many inside a worker" do
+      svgs = NativeLibraryFixture.control(responses_hex: render_many_sequence) do
+        ractor_value(Ractor.new(fixture_path) { |path| RactorProbes.render_many_in_worker(path) })
+      end
+
+      expect(svgs).to eq(["<svg/>"])
+    end
+  end
+
+  describe "global read-only content is shareable" do
+    def shareable_wire_results
+      outcome = Logifos::BatchOutcome.from_wire("ok" => false, "error" => { "code" => "X", "message" => "m",
+                                                                            "path" => "/p", "stage" => "s" })
+      [Logifos::Capabilities.from_wire(capabilities_result),
+       Logifos::ParsedFormula.from_wire("model" => { "class" => "Math::Formula", "fields" => [] },
+                                        "formula_contract" => contract),
+       Logifos::SvgResult.new('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+       Logifos::ErrorDetails.from_wire("code" => "X", "message" => "m", "path" => "/p", "stage" => "s"),
+       outcome, Logifos::BatchResult.new(items: [outcome])]
+    end
+
+    def shareable_handed_to_worker(config, font)
+      handed = ractor_value(Ractor.new(config, font) { |c, f| [c.to_h["spacing"]["scale"], f[:id]] })
+      [Ractor.shareable?(config), Ractor.shareable?(font), *handed]
+    end
+
+    it "deep-freezes the typed results so they are Ractor-shareable" do
+      values = shareable_wire_results
+
+      expect(values.map { |value| Ractor.shareable?(value) }).to all(be(true))
+      expect(values[1].model).to be_frozen
+      expect(values[2].svg).to be_frozen
+    end
+
+    it "deep-freezes a Config and a font payload" do
+      config = Logifos::Config.from_hash(spacing: { scale: 1.2 })
+      font = Logifos::NativeRuntime.font(id: "Example", bytes: "abc")
+
+      expect(shareable_handed_to_worker(config, font)).to eq([true, true, 1.2, "Example"])
     end
   end
 end

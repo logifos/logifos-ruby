@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "yaml"
+require_relative "ractor_support"
 
 module Logifos
   # A render configuration: the design block of a render request, authored as
@@ -38,11 +39,15 @@ module Logifos
       check_fields!
       check_version!
       @design["version"] = 1
-      @design.freeze
+      RactorSupport.deep_freeze(@design)
+      freeze
     end
 
+    # A deep copy of the design: every nested Hash, Array and String is
+    # fresh, so a caller can change its copy without touching the Config's
+    # read-only design.
     def to_h
-      @design.dup
+      deep_dup(@design)
     end
 
     def to_options
@@ -73,6 +78,15 @@ module Logifos
     end
 
     private
+
+    def deep_dup(value)
+      case value
+      when Hash then value.to_h { |key, item| [key, deep_dup(item)] }
+      when Array then value.map { |item| deep_dup(item) }
+      when String then value.dup
+      else value
+      end
+    end
 
     # Stringifies keys at every depth, so a Hash-authored configuration and a
     # YAML-authored one produce the same design.

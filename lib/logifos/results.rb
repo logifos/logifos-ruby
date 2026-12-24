@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "ractor_support"
+
 module Logifos
   # The Formula contract identity a parse records and a render asserts: the
   # contract's origin, upstream revision, schema path and SHA-256.
@@ -17,10 +19,10 @@ module Logifos
     end
 
     def initialize(origin:, revision:, schema_path:, sha256:)
-      @origin = origin
-      @revision = revision
-      @schema_path = schema_path
-      @sha256 = sha256
+      @origin = RactorSupport.deep_freeze(origin)
+      @revision = RactorSupport.deep_freeze(revision)
+      @schema_path = RactorSupport.deep_freeze(schema_path)
+      @sha256 = RactorSupport.deep_freeze(sha256)
       freeze
     end
 
@@ -128,11 +130,11 @@ module Logifos
     # rubocop:disable-next Metrics/ParameterLists
     def initialize(kind:, abi_versions:, schema_versions:, implemented_operations:, outputs:,
                    formula_contract:, syntax_contract:, limits:)
-      @kind = kind
-      @abi_versions = abi_versions.freeze
-      @schema_versions = schema_versions.freeze
-      @implemented_operations = implemented_operations.freeze
-      @outputs = outputs.freeze
+      @kind = RactorSupport.deep_freeze(kind)
+      @abi_versions = RactorSupport.deep_freeze(abi_versions)
+      @schema_versions = RactorSupport.deep_freeze(schema_versions)
+      @implemented_operations = RactorSupport.deep_freeze(implemented_operations)
+      @outputs = RactorSupport.deep_freeze(outputs)
       @formula_contract = formula_contract
       @syntax_contract = syntax_contract
       @limits = limits
@@ -155,7 +157,7 @@ module Logifos
     end
 
     def initialize(model:, formula_contract:)
-      @model = model
+      @model = RactorSupport.deep_freeze(model)
       @formula_contract = formula_contract
       freeze
     end
@@ -174,7 +176,7 @@ module Logifos
     end
 
     def initialize(svg)
-      @svg = svg
+      @svg = RactorSupport.deep_freeze(svg)
       freeze
     end
 
@@ -198,10 +200,10 @@ module Logifos
     end
 
     def initialize(code:, message:, path:, stage:)
-      @code = code
-      @message = message
-      @path = path
-      @stage = stage
+      @code = RactorSupport.deep_freeze(code)
+      @message = RactorSupport.deep_freeze(message)
+      @path = RactorSupport.deep_freeze(path)
+      @stage = RactorSupport.deep_freeze(stage)
       freeze
     end
   end
@@ -277,7 +279,7 @@ module Logifos
     end
 
     def initialize(items:)
-      @items = items.freeze
+      @items = RactorSupport.deep_freeze(items)
       freeze
     end
   end
