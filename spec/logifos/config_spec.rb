@@ -87,6 +87,12 @@ RSpec.describe Logifos::Config do
       config.to_h["spacing"] = { "scale" => 9.0 }
       expect(config.to_h["spacing"]).to eq("scale" => 2.0)
     end
+
+    it "hands out a deep copy: nested changes never reach the read-only design" do
+      config = described_class.from_hash(spacing: { scale: 2.0 })
+      config.to_h["spacing"]["scale"] = 9.0
+      expect(config.to_h).to eq("version" => 1, "spacing" => { "scale" => 2.0 })
+    end
   end
 
   describe "#to_options" do
