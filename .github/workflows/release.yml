@@ -269,10 +269,20 @@ jobs:
       - name: Assert both engine tiers ride the gem
         run: ruby .github/scripts/assert_bundled_engine.rb ${{ steps.cross-gem.outputs.gem-path }}
 
+      # RubyGems matches an unversioned linux platform (x86_64-linux) against
+      # musl too and picks it over -linux-musl on Alpine (parsanol-ruby#710);
+      # the GNU linux gems are named for their libc so musl resolves to -musl.
+      - name: Name the GNU Linux gem for its libc
+        id: linux-gnu
+        run: |
+          gem_path=$(ruby .github/scripts/rename_linux_platform.rb \
+            "${{ steps.cross-gem.outputs.gem-path }}" "${{ matrix.ruby-platform }}")
+          echo "gem-path=$gem_path" >> "$GITHUB_OUTPUT"
+
       - uses: actions/upload-artifact@v4
         with:
           name: cross-gem-${{ matrix.ruby-platform }}
-          path: pkg/*-${{ matrix.ruby-platform }}.gem
+          path: ${{ steps.linux-gnu.outputs.gem-path }}
           if-no-files-found: error
 
   # Ruby >= 3.2 (our floor) never shipped a legacy-MinGW build: the

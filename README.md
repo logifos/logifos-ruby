@@ -243,7 +243,10 @@ Bundler creates a local `Gemfile.lock`; it is not committed.
 0.1.0 is the first release; its changes are recorded in [HISTORY.txt](HISTORY.txt).
 Platform gems come only from the cross-gem train (`gem-build.yml` on push and
 `release.yml` by dispatch), which asserts that both engine tiers ride every
-platform gem and installs the gem on six platforms before publishing. There
+platform gem and installs the gem on six platforms before publishing. The GNU
+Linux gems are published under libc-explicit platform names (`x86_64-linux-gnu`,
+`aarch64-linux-gnu`, `arm-linux-gnu`) beside their `-linux-musl` siblings, so
+RubyGems on Alpine resolves the musl gem rather than a glibc build. There
 are no migrations: no earlier version was released.
 
 ## License
