@@ -273,7 +273,7 @@ jobs:
           path: pkg/
 
       - name: Install the gem on Ruby 4.1 and load the 4.1 binary
-        run: .github/scripts/smoke-ruby-41.sh
+        run: bash .github/scripts/smoke-ruby-41.sh
 
   smoke-ruby-41-arm:
     name: Smoke test Ruby 4.1 (ARM64 Linux)
@@ -292,7 +292,7 @@ jobs:
           path: pkg/
 
       - name: Install the gem on Ruby 4.1 and load the 4.1 binary
-        run: .github/scripts/smoke-ruby-41.sh
+        run: bash .github/scripts/smoke-ruby-41.sh
 
   smoke-ruby-41-macos:
     name: Smoke test Ruby 4.1 (macOS ARM64)
@@ -311,7 +311,7 @@ jobs:
           path: pkg/
 
       - name: Install the gem on Ruby 4.1 and load the 4.1 binary
-        run: .github/scripts/smoke-ruby-41.sh
+        run: bash .github/scripts/smoke-ruby-41.sh
 
   source:
     name: Build source gem
