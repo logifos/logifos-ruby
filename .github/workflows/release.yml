@@ -537,9 +537,28 @@ jobs:
       - name: Install the gem on Ruby 4.1 and load the 4.1 binary
         run: bash .github/scripts/smoke-ruby-41.sh
 
+  smoke-ruby-41-macos-intel:
+    name: Smoke test Ruby 4.1 (macOS x86_64)
+    needs: build
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.1"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cross-gem-x86_64-darwin
+          path: pkg/
+
+      - name: Install the gem on Ruby 4.1 and load the 4.1 binary
+        run: bash .github/scripts/smoke-ruby-41.sh
+
   release:
     name: Release
-    needs: [prepare-version, build, stub-x64-mingw32, smoke-linux, smoke-linux-arm, smoke-macos-arm, smoke-macos-intel, smoke-windows, smoke-windows-arm, smoke-ruby-41, smoke-ruby-41-arm, smoke-ruby-41-macos]
+    needs: [prepare-version, build, stub-x64-mingw32, smoke-linux, smoke-linux-arm, smoke-macos-arm, smoke-macos-intel, smoke-windows, smoke-windows-arm, smoke-ruby-41, smoke-ruby-41-arm, smoke-ruby-41-macos, smoke-ruby-41-macos-intel]
     if: needs.prepare-version.outputs.release == 'true'
     runs-on: ubuntu-22.04
     steps:

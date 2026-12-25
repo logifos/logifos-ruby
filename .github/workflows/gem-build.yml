@@ -313,6 +313,25 @@ jobs:
       - name: Install the gem on Ruby 4.1 and load the 4.1 binary
         run: bash .github/scripts/smoke-ruby-41.sh
 
+  smoke-ruby-41-macos-intel:
+    name: Smoke test Ruby 4.1 (macOS x86_64)
+    needs: native
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.1"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cross-gem-x86_64-darwin
+          path: pkg/
+
+      - name: Install the gem on Ruby 4.1 and load the 4.1 binary
+        run: bash .github/scripts/smoke-ruby-41.sh
+
   source:
     name: Build source gem
     runs-on: ubuntu-22.04
