@@ -46,24 +46,35 @@ fn compile_stable_api_shims() {
     }
 
     // The cross ruby's rbconfig carries the osxcross compiler; the Makefile
-    // exports its entries as RBCONFIG_<key> to the cargo subprocess.
+    // exports its entries as RBCONFIG_<key> to the cargo subprocess. The
+    // osxcross darwin aliases are shebang-less shell scripts (rake-compiler-
+    // dock's mk_osxcross.sh writes `echo target-clang "$@" | tee alias`), so
+    // the compiler runs through sh, which falls back on ENOEXEC.
     let target = env::var("TARGET").expect("TARGET");
     let cc = env::var("RBCONFIG_CC")
         .or_else(|_| env::var(format!("CC_{}", target.replace('-', "_"))))
         .or_else(|_| env::var("CC"))
         .unwrap_or_else(|_| "cc".to_string());
-    let mut words = cc.split_whitespace();
-    let program = words.next().expect("CC names no compiler");
-
-    let mut cmd = Command::new(program);
-    cmd.args(words);
+    let mut line = cc.clone();
     for dir in ruby_include_dirs() {
-        cmd.arg(format!("-I{dir}"));
+        line.push_str(&format!(" -I{}", shell_quote(&dir)));
     }
-    cmd.arg("-fPIC").arg("-c").arg("-o").arg(&object).arg(&source);
-    let status = cmd.status().unwrap_or_else(|e| panic!("failed to run {program}: {e}"));
+    line.push_str(&format!(
+        " -fPIC -c -o {} {}",
+        shell_quote(&object.to_string_lossy()),
+        shell_quote(&source.to_string_lossy())
+    ));
+    let status = Command::new("sh")
+        .arg("-c")
+        .arg(&line)
+        .status()
+        .unwrap_or_else(|e| panic!("failed to run sh -c {line}: {e}"));
     assert!(status.success(), "compiling {} with {cc} failed", source.display());
     println!("cargo:rustc-link-arg={}", object.display());
+}
+
+fn shell_quote(arg: &str) -> String {
+    format!("'{}'", arg.replace('\'', r"'\''"))
 }
 
 /// The target Ruby's header directories: the cross rbconfig entries the
