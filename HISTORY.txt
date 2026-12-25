@@ -104,3 +104,8 @@ macOS platform gem carries the MRI extension for Ruby 4.1 beside 3.2 through
   smoke them on.
 * The Ruby 4.1 smokes install the x86_64 and ARM64 Linux gems and the macOS
   ARM64 gem on the released 4.1 and load the extension.
+* The darwin 4.1 extension compiles rb-sys's two stable-API shims itself:
+  rb-sys 0.9 has no Ruby 4.1 Rust stable API, and in the cross build its own
+  shim object came out of the host compiler, so the 4.1 bundle died on its
+  first request ("dyld: missing symbol called") until the macOS 4.1 smoke
+  caught it.

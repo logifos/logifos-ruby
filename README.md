@@ -265,7 +265,10 @@ inside the container first (`.github/scripts/cross-ruby-4.1.0.sh`, the way
 rake-compiler-dock's image build does, with a patch for the statx file-id
 block musl's headers do not type; logifos-ruby#116), and the `smoke-ruby-41`
 jobs install the Linux and macOS gems on the released 4.1 and load the
-extension. There
+extension. The darwin 4.1 cross build compiles rb-sys's two stable-API shims
+itself (`ext/logifos_native/build.rs`: rb-sys-dock's `runas` resets the
+container environment, so rb-sys's own shim object comes out of the host
+compiler and ld64 ignores it). There
 are no migrations: no earlier version was released.
 
 ## License
