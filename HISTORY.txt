@@ -122,3 +122,6 @@ tracked in #222).
 * No other change: the platform gems and the Ruby 4.1 smokes are those of
   0.1.41. When rake-compiler-dock releases its 4.1.0 images the pre-script
   is dropped (logifos-ruby#118).
+* The Ruby 4.1 smokes no longer build the released interpreter themselves:
+  ruby/setup-ruby v1.350.0 ships 4.1.0, so `ruby-version: "4.1"` is the
+  released Ruby, and the smoke refuses a prerelease by name instead.
