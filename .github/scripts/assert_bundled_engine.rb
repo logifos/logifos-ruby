@@ -13,8 +13,13 @@ RUBY_VERSIONS = %w[3.2 3.3 3.4 4.0 4.1].freeze
 ENGINELESS = %w[ruby x64-mingw32].freeze
 # Windows ARM64 has no Ruby 3.2 or 3.3 build: rake-compiler finds no rbconfig
 # for them and builds the extension for 3.4, 4.0 and 4.1 alone. Those Rubies
-# load the vendored cdylib through the ffi tier.
-EXTENSION_VERSIONS = { "aarch64-mingw-ucrt" => %w[3.4 4.0 4.1] }.freeze
+# load the vendored cdylib through the ffi tier. The Windows gems carry no
+# 4.1 binary yet: magnus 0.9.4 does not compile against Ruby 4.1's rb_len_t
+# signatures on LLP64 (logifos-ruby#117).
+EXTENSION_VERSIONS = {
+  "x64-mingw-ucrt" => %w[3.2 3.3 3.4 4.0],
+  "aarch64-mingw-ucrt" => %w[3.4 4.0]
+}.freeze
 # The extension takes the Ruby build's DLEXT (so on Linux and mingw, bundle
 # on darwin); the cdylib keeps the name cargo gives it.
 EXTENSION = {

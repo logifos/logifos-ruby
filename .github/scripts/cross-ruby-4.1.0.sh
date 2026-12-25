@@ -38,15 +38,27 @@ mapfile -t hosts < <(ls "$RCD/ruby")
 host="${hosts[0]}"
 install="$RCD/ruby/$host/ruby-$VERSION"
 
+# The Windows gems stay at 3.2-4.0: magnus 0.9.4 does not compile against
+# Ruby 4.1's rb_len_t signatures on LLP64 (logifos-ruby#117); the workflow
+# leaves 4.1.0 out of RUBY_CC_VERSION there too.
+case "$host" in
+  *w64-mingw32)
+    echo "Ruby $VERSION cross build skipped for $host: magnus 0.9.4 has no Ruby 4.1 support on LLP64 (logifos-ruby#117)"
+    exit 0
+    ;;
+esac
+
 if find "$install" -name rbconfig.rb 2>/dev/null | grep -q .; then
   echo "Ruby $VERSION cross build present for $host"
   exit 0
 fi
 
 # rake-compiler uses sources/ruby-<version>.tar.gz when it is there, and
-# downloads the pristine tarball otherwise: the cross-build fixes of
-# rake-compiler-dock's build/patches2 (vendored beside this script; they
-# apply to 4.1.0 unchanged) ride the source the build extracts.
+# downloads the pristine tarball otherwise: the cross-build patches beside
+# this script (rake-compiler-dock's two from build/patches2, which apply to
+# 4.1.0 unchanged, and the 0003 one adding <linux/types.h> for the statx
+# file-id block musl's headers do not type) ride the source the build
+# extracts.
 mkdir -p "$RCD/sources"
 tarball="$RCD/sources/ruby-$VERSION.tar.gz"
 if [ ! -f "$tarball" ]; then
@@ -113,15 +125,6 @@ case "$host" in
     done
     ;;
 esac
-
-# The arm64-darwin gem platform reads its rbconfig under the arm64-darwin
-# alias of the aarch64-apple-darwin build; update-config kept the alias the
-# image wrote for the preview1 build.
-if [ "$host" = aarch64-apple-darwin ]; then
-  sed -i '/^rbconfig-arm64-darwin-4\.1\.0:/d' "$RCD/config.yml"
-  alias_line="$(grep -E "^rbconfig-aarch64-darwin-4\.1\.0:" "$RCD/config.yml" | sed 's/rbconfig-aarch64-darwin/rbconfig-arm64-darwin/')"
-  printf '%s\n' "$alias_line" >> "$RCD/config.yml"
-fi
 
 # update-config keys the preview1 build and this one alike (<host>-4.1.0);
 # the sorted glob visits ruby-4.1.0 after ruby-4.1.0-preview1, so the

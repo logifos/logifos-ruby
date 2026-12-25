@@ -284,11 +284,13 @@ jobs:
       # the pre-script cross-builds the released 4.1.0 inside the container
       # the way rake-compiler-dock's image build does, before the gem build.
       # Drop the pre-script once an rbsys image carries 4.1.0
-      # (logifos-ruby#118); the smoke-ruby-41 jobs load the binary.
+      # (logifos-ruby#118); the smoke-ruby-41 jobs load the binary. The
+      # Windows gems stay at 3.2-4.0: magnus 0.9.4 does not compile against
+      # Ruby 4.1 on LLP64 (logifos-ruby#117).
       - uses: oxidize-rb/actions/cross-gem@v1
         env:
           LOGIFOS_VENDOR_CDYLIB: "1"
-          RUBY_CC_VERSION: "4.1.0:4.0.7:3.4.11:3.3.12:3.2.11"
+          RUBY_CC_VERSION: ${{ (matrix.ruby-platform == 'x64-mingw-ucrt' || matrix.ruby-platform == 'aarch64-mingw-ucrt') && '4.0.7:3.4.11:3.3.12:3.2.11' || '4.1.0:4.0.7:3.4.11:3.3.12:3.2.11' }}
         id: cross-gem
         with:
           platform: ${{ matrix.ruby-platform }}
