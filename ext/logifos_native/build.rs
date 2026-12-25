@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf, time::SystemTime};
+use std::{env, fs, path::{Path, PathBuf}, time::SystemTime};
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
@@ -23,29 +23,38 @@ fn main() {
     }
 }
 
-/// OUT_DIR/../../rb-sys-*/out/cc/libcompiled-*.a — rb-sys's build output
-/// beside this crate's, when its stable API fell back to the compiled C
-/// shims; the newest when several builds left one.
+/// The libcompiled-*.a under rb-sys's build output beside this crate's
+/// (`target/<triple>/<profile>/build/rb-sys*/…/out/cc/`), when its stable API
+/// fell back to the compiled C shims; the newest when several builds left one.
 fn rb_sys_stable_api_archive() -> Option<PathBuf> {
     let out_dir = PathBuf::from(env::var_os("OUT_DIR")?);
     let mut candidates: Vec<(SystemTime, PathBuf)> = Vec::new();
     for build in fs::read_dir(out_dir.join("../..")).ok()?.flatten() {
-        if !build.file_name().to_string_lossy().starts_with("rb-sys-") {
-            continue;
-        }
-        let Ok(objects) = fs::read_dir(build.path().join("out").join("cc")) else {
-            continue;
-        };
-        for object in objects.flatten() {
-            let path = object.path();
-            let name = path.file_name().map(|n| n.to_string_lossy().to_string());
-            if !name.is_some_and(|n| n.starts_with("libcompiled-") && n.ends_with(".a")) {
-                continue;
-            }
-            let modified = object.metadata().and_then(|m| m.modified()).ok();
-            candidates.push((modified?, path));
+        if build.file_name().to_string_lossy().starts_with("rb-sys") {
+            collect_archives(&build.path(), 0, &mut candidates);
         }
     }
     candidates.sort();
     candidates.pop().map(|(_, path)| path)
+}
+
+fn collect_archives(dir: &Path, depth: u8, out: &mut Vec<(SystemTime, PathBuf)>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if depth < 4 {
+                collect_archives(&path, depth + 1, out);
+            }
+        } else if path.file_name().is_some_and(|name| {
+            let name = name.to_string_lossy();
+            name.starts_with("libcompiled-") && name.ends_with(".a")
+        }) {
+            if let Ok(modified) = entry.metadata().and_then(|m| m.modified()) {
+                out.push((modified, path));
+            }
+        }
+    }
 }
