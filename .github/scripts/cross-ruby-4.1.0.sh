@@ -26,9 +26,11 @@ if [ "$(id -un)" != rubyuser ]; then
 fi
 
 # The image's rbenv lives on PATH through BASH_ENV only; sudo resets it.
+# The rbsys images append an `export RUSTFLAGS="... $RUSTFLAGS"` line to the
+# file, which reads unbound under nounset: off while it is sourced.
 case ":$PATH:" in
   *:/usr/local/rbenv/shims:*) ;;
-  *) source /etc/rubybashrc ;;
+  *) set +u; source /etc/rubybashrc; set -u ;;
 esac
 
 mapfile -t hosts < <(ls "$RCD/ruby")
