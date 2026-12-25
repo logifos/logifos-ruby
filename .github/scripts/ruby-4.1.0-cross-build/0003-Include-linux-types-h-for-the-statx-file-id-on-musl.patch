@@ -1,0 +1,15 @@
+diff --git a/file.c b/file.c
+index 4f81c2a..d8db620 100644
+--- a/file.c
++++ b/file.c
+@@ -4455,6 +4455,10 @@ unlink_recursive_internal(const char *path, void *arg)
+ #else
+ 
+ #if USE_UNLINKAT_TREE && defined(STATX_MNT_ID)
++#if defined(__linux__) && !defined(__GLIBC__)
++/* musl's <sys/stat.h> defines STATX_MNT_ID without the kernel's __u32/__u64 */
++#include <linux/types.h>
++#endif
+ typedef struct statx unlink_statbuf_t;
+ 
+ struct rb_file_id {

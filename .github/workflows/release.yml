@@ -278,21 +278,24 @@ jobs:
       # resolver would read the rake-compiler-dock map pinned by the
       # installed rb_sys, which has no 4.1), and select the image with tag.
       #
-      # Ruby 4.1 platform gems are withheld (parsanol-ruby#701): the 1.13
-      # images were built on 2026-12-07 and carry 4.1.0-preview1, whose ABI
-      # is superseded by preview2 and by the 4.1.0 final release. A released
-      # Ruby compiles no ABI gate, so a preview1 binary would load silently
-      # instead of failing loudly. Restore `4.1.0:` here and in gem-build.yml
-      # together, once an rbsys/* image carries 4.1.0 final or preview2;
-      # smoke-ruby-41 loads the 4.1 binary whenever one rides the gem.
+      # Ruby 4.1.0 (logifos-ruby#116): the published 1.13 images carry
+      # 4.1.0-preview1 only (ABI 7; the final is ABI 8, and a released Ruby
+      # compiles no ABI gate — a preview1 binary would load silently), so
+      # the pre-script cross-builds the released 4.1.0 inside the container
+      # the way rake-compiler-dock's image build does, before the gem build.
+      # Drop the pre-script once an rbsys image carries 4.1.0
+      # (logifos-ruby#118); the smoke-ruby-41 jobs load the binary. The
+      # Windows gems stay at 3.2-4.0: magnus 0.9.4 does not compile against
+      # Ruby 4.1 on LLP64 (logifos-ruby#117).
       - uses: oxidize-rb/actions/cross-gem@v1
         env:
           LOGIFOS_VENDOR_CDYLIB: "1"
-          RUBY_CC_VERSION: "4.0.7:3.4.11:3.3.12:3.2.11"
+          RUBY_CC_VERSION: ${{ (matrix.ruby-platform == 'x64-mingw-ucrt' || matrix.ruby-platform == 'aarch64-mingw-ucrt') && '4.0.7:3.4.11:3.3.12:3.2.11' || '4.1.0:4.0.7:3.4.11:3.3.12:3.2.11' }}
         id: cross-gem
         with:
           platform: ${{ matrix.ruby-platform }}
           tag: "docker-rake-compiler-dock-1.13"
+          pre-script: bash .github/scripts/cross-ruby-4.1.0.sh
 
       # logifos-ruby#20: #15 shipped platform gems with no engine in
       # them. Every platform the matrix builds carries both tiers, the
@@ -470,17 +473,15 @@ jobs:
           gem install pkg/logifos-*.gem --verbose
           ruby .github/scripts/test_installed_gem.rb
 
-  # Smoke test the Ruby 4.1 native binary when the gem carries one
-  # (parsanol-ruby#701/#704): the 1.8.20.5-.7 4.1 binaries were built
-  # against 4.1.0-preview1 and fail on 4.1.0-preview2 with "incompatible
-  # ABI version of binary" — no release job ever loaded the 4.1 binary.
-  # While the 4.1 entry is withheld from RUBY_CC_VERSION (no
-  # preview2-capable dock image) the platform gem carries no 4.1 binary:
-  # unpack to inspect whether one rides the gem; absent passes, present
-  # installs on 4.1 and loads it so an ABI-mismatched binary fails here
-  # first.
+  # Smoke test the Ruby 4.1 native binary (logifos-ruby#116; the guard of
+  # parsanol-ruby#701/#704, where a release shipped 4.1 binaries that no
+  # release job ever loaded). Every platform gem carries the 4.1 extension
+  # now, so the job fails when it is absent, installs the gem on the
+  # released Ruby 4.1 and checks that the MRI extension, not the ffi cdylib
+  # tier, serves. The Windows 4.1 legs wait for RubyInstaller 4.1
+  # (logifos-ruby#117).
   smoke-ruby-41:
-    name: Smoke test Ruby 4.1 ABI
+    name: Smoke test Ruby 4.1 (x86_64 Linux)
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -495,20 +496,69 @@ jobs:
           name: cross-gem-x86_64-linux-gnu
           path: pkg/
 
-      - name: Load the Ruby 4.1 native binary when the gem carries one
-        run: |
-          unpacked=$(mktemp -d)
-          gem unpack pkg/logifos-*.gem --target "$unpacked"
-          if find "$unpacked" -path '*/lib/logifos/4.1/logifos_native.*' | grep -q .; then
-            gem install pkg/logifos-*.gem --verbose
-            ruby -e 'require "logifos/4.1/logifos_native"; puts "Ruby 4.1 native binary loaded"'
-          else
-            echo "no Ruby 4.1 binary in this gem (withheld: no preview2-capable dock image)"
-          fi
+      - name: Install the gem on Ruby 4.1 and load the 4.1 binary
+        run: bash .github/scripts/smoke-ruby-41.sh
+
+  smoke-ruby-41-arm:
+    name: Smoke test Ruby 4.1 (ARM64 Linux)
+    needs: build
+    runs-on: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.1"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cross-gem-aarch64-linux-gnu
+          path: pkg/
+
+      - name: Install the gem on Ruby 4.1 and load the 4.1 binary
+        run: bash .github/scripts/smoke-ruby-41.sh
+
+  smoke-ruby-41-macos:
+    name: Smoke test Ruby 4.1 (macOS ARM64)
+    needs: build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.1"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cross-gem-arm64-darwin
+          path: pkg/
+
+      - name: Install the gem on Ruby 4.1 and load the 4.1 binary
+        run: bash .github/scripts/smoke-ruby-41.sh
+
+  smoke-ruby-41-macos-intel:
+    name: Smoke test Ruby 4.1 (macOS x86_64)
+    needs: build
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.1"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cross-gem-x86_64-darwin
+          path: pkg/
+
+      - name: Install the gem on Ruby 4.1 and load the 4.1 binary
+        run: bash .github/scripts/smoke-ruby-41.sh
 
   release:
     name: Release
-    needs: [prepare-version, build, stub-x64-mingw32, smoke-linux, smoke-linux-arm, smoke-macos-arm, smoke-macos-intel, smoke-windows, smoke-windows-arm, smoke-ruby-41]
+    needs: [prepare-version, build, stub-x64-mingw32, smoke-linux, smoke-linux-arm, smoke-macos-arm, smoke-macos-intel, smoke-windows, smoke-windows-arm, smoke-ruby-41, smoke-ruby-41-arm, smoke-ruby-41-macos, smoke-ruby-41-macos-intel]
     if: needs.prepare-version.outputs.release == 'true'
     runs-on: ubuntu-22.04
     steps:
