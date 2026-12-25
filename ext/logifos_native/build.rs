@@ -2,6 +2,8 @@ use std::{env, fs, path::{Path, PathBuf}, time::SystemTime};
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-env-changed=DEP_RB_MAJOR");
+    println!("cargo:rerun-if-env-changed=DEP_RB_MINOR");
 
     // MRI loadables on macOS resolve ruby symbols from the host process
     // at load time; cargo's cdylib link defaults to failing on undefined
@@ -10,25 +12,22 @@ fn main() {
         println!("cargo:rustc-link-arg=-Wl,-undefined,dynamic_lookup");
     }
 
-    // rb-sys 0.9 ships a Rust stable API through Ruby 4.0 only; for a Ruby
-    // without one (4.1) its build script compiles src/stable_api/compiled.c
-    // into a static archive. Under `-undefined dynamic_lookup` ld64 never
-    // pulls that archive's member for the shims the Rust code calls, so they
-    // stay undefined until first use ("dyld: missing symbol called",
-    // logifos-ruby#116). Force-load the archive rb-sys built, if it did.
-    if env::var("TARGET").is_ok_and(|t| t.contains("-apple-darwin")) {
-        let ruby = format!("{}.{}", env::var("DEP_RB_MAJOR").unwrap_or_default(), env::var("DEP_RB_MINOR").unwrap_or_default());
-        println!("cargo:rerun-if-env-changed=DEP_RB_MAJOR");
-        println!("cargo:rerun-if-env-changed=DEP_RB_MINOR");
+    // rb-sys 0.9 ships a Rust stable API through Ruby 4.0 only; for 4.1 its
+    // build script compiles src/stable_api/compiled.c into a static archive
+    // (with the CC_<target>/AR_<target> extconf.rb names on darwin). Under
+    // `-undefined dynamic_lookup` ld64 never pulls that archive's member for
+    // the shims the Rust code calls, so they stay undefined until first use
+    // ("dyld: missing symbol called", logifos-ruby#116). Force-load the
+    // archive rb-sys built; a missing one means a broken darwin 4.1 extension.
+    if env::var("TARGET").is_ok_and(|t| t.contains("-apple-darwin")) && ruby_at_least_4_1() {
         match rb_sys_stable_api_archive() {
-            Some(archive) => {
-                println!("cargo:rustc-link-arg=-Wl,-force_load,{}", archive.display());
-                println!("cargo:warning=Ruby {ruby} on darwin: force-loading rb-sys's compiled stable-API archive {}", archive.display());
-            }
-            None if ruby_at_least_4_1() => {
-                println!("cargo:warning=Ruby {ruby} on darwin: rb-sys's compiled stable-API archive was not found beside this crate ({}); the extension may miss its impl_* shims", env::var("OUT_DIR").unwrap_or_default());
-            }
-            None => {}
+            Some(archive) => println!("cargo:rustc-link-arg=-Wl,-force_load,{}", archive.display()),
+            None => println!(
+                "cargo:warning=Ruby {}.{} on darwin: rb-sys's compiled stable-API archive was not found beside this crate ({}); the extension will miss its impl_* shims",
+                env::var("DEP_RB_MAJOR").unwrap_or_default(),
+                env::var("DEP_RB_MINOR").unwrap_or_default(),
+                env::var("OUT_DIR").unwrap_or_default()
+            ),
         }
     }
 }

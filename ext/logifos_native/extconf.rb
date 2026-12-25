@@ -39,6 +39,22 @@ create_rust_makefile("logifos/logifos_native") do |r|
     end
   end
 
+  # rb-sys-build compiles its compiled stable API (the fallback for a Ruby
+  # without a Rust impl, 4.1 at rb-sys 0.9) with CC_<rust target> and
+  # AR_<rust target>. The rbsys darwin images name those only in the image
+  # environment, which rb-sys-dock's `runas` sudo resets, so the archive falls
+  # to the host GNU ar — a format ld64 rejects — and the shims stay undefined
+  # in the darwin extension (logifos-ruby#116). Name the osxcross wrappers for
+  # Make's Cargo subprocess.
+  if (rust_target = ENV.fetch("RUST_TARGET", nil))&.end_with?("-apple-darwin")
+    slug = rust_target.tr("-", "_")
+    { "CC" => "#{rust_target}-clang", "AR" => "#{rust_target}-ar" }.each do |tool, wrapper|
+      next if ENV.key?("#{tool}_#{slug}") || !system("command -v #{wrapper} >/dev/null 2>&1")
+
+      r.env["#{tool}_#{slug}"] = wrapper
+    end
+  end
+
   # cargo rustc builds dependency cdylibs verbatim, and logifos ships
   # a cdylib crate-type (the ffi tier). On macOS every dylib in the
   # build resolves ruby symbols from the host process at load time, so
