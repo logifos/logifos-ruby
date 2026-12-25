@@ -1,34 +1,31 @@
-use std::{env, fs, path::{Path, PathBuf}, time::SystemTime};
+use std::{env, path::PathBuf, process::Command};
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=DEP_RB_MAJOR");
     println!("cargo:rerun-if-env-changed=DEP_RB_MINOR");
 
-    // MRI loadables on macOS resolve ruby symbols from the host process
-    // at load time; cargo's cdylib link defaults to failing on undefined
+    // MRI loadables on macOS resolve ruby symbols from the host process at
+    // load time; cargo's cdylib link defaults to failing on undefined
     // symbols, so the flag must come from the top-level package.
     if cfg!(target_os = "macos") {
         println!("cargo:rustc-link-arg=-Wl,-undefined,dynamic_lookup");
     }
 
     // rb-sys 0.9 ships a Rust stable API through Ruby 4.0 only; for 4.1 its
-    // build script compiles src/stable_api/compiled.c into a static archive
-    // (with the CC_<target>/AR_<target> extconf.rb names on darwin). Under
-    // `-undefined dynamic_lookup` ld64 never pulls that archive's member for
-    // the shims the Rust code calls, so they stay undefined until first use
-    // ("dyld: missing symbol called", logifos-ruby#116). Force-load the
-    // archive rb-sys built; a missing one means a broken darwin 4.1 extension.
-    if env::var("TARGET").is_ok_and(|t| t.contains("-apple-darwin")) && ruby_at_least_4_1() {
-        match rb_sys_stable_api_archive() {
-            Some(archive) => println!("cargo:rustc-link-arg=-Wl,-force_load,{}", archive.display()),
-            None => println!(
-                "cargo:warning=Ruby {}.{} on darwin: rb-sys's compiled stable-API archive was not found beside this crate ({}); the extension will miss its impl_* shims",
-                env::var("DEP_RB_MAJOR").unwrap_or_default(),
-                env::var("DEP_RB_MINOR").unwrap_or_default(),
-                env::var("OUT_DIR").unwrap_or_default()
-            ),
-        }
+    // Rust code calls the C shims impl_rstring_len/impl_rstring_ptr from its
+    // compiled stable API. In the darwin cross build that object is compiled
+    // by the host compiler (rb-sys-dock's runas resets the container
+    // environment, so rb-sys's build script loses CC_<target>/AR_<target>
+    // and falls to the host tools): an ELF object ld64 ignores, leaving the
+    // shims undefined ("dyld: missing symbol called", logifos-ruby#116).
+    // Compile the two shims with the cross compiler and hand the object to
+    // the linker directly. A native darwin build needs none: its rlib
+    // carries the cc object in Mach-O form already.
+    let target = env::var("TARGET").unwrap_or_default();
+    let host = env::var("HOST").unwrap_or_default();
+    if target.contains("-apple-darwin") && host != target && ruby_at_least_4_1() {
+        compile_stable_api_shims();
     }
 }
 
@@ -38,44 +35,56 @@ fn ruby_at_least_4_1() -> bool {
     matches!((major, minor), (Some(m), Some(n)) if m > 4 || (m == 4 && n >= 1))
 }
 
-/// The libcompiled-*.a under rb-sys's build output beside this crate's, in
-/// the `build/` directory both outputs live under whatever cargo's layout
-/// (`build/rb-sys-<hash>/out/cc/` or `build/rb-sys/<hash>/out/cc/`), when
-/// its stable API fell back to the compiled C shims; the newest when several
-/// builds left one.
-fn rb_sys_stable_api_archive() -> Option<PathBuf> {
-    let out_dir = PathBuf::from(env::var_os("OUT_DIR")?);
-    let builds = out_dir
-        .ancestors()
-        .find(|dir| dir.file_name().is_some_and(|name| name == "build"))?
-        .to_path_buf();
-    let mut candidates: Vec<(SystemTime, PathBuf)> = Vec::new();
-    for build in fs::read_dir(builds).ok()?.flatten() {
-        if build.file_name().to_string_lossy().starts_with("rb-sys") {
-            collect_archives(&build.path(), 0, &mut candidates);
-        }
+fn compile_stable_api_shims() {
+    let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
+    let manifest_dir = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    let source = manifest_dir.join("src").join("stable_api_shims.c");
+    let object = out_dir.join("stable_api_shims.o");
+    println!("cargo:rerun-if-changed={}", source.display());
+    for key in ["RBCONFIG_CC", "RBCONFIG_rubyhdrdir", "RBCONFIG_rubyarchhdrdir"] {
+        println!("cargo:rerun-if-env-changed={key}");
     }
-    candidates.sort();
-    candidates.pop().map(|(_, path)| path)
+
+    // The cross ruby's rbconfig carries the osxcross compiler; the Makefile
+    // exports its entries as RBCONFIG_<key> to the cargo subprocess.
+    let target = env::var("TARGET").expect("TARGET");
+    let cc = env::var("RBCONFIG_CC")
+        .or_else(|_| env::var(format!("CC_{}", target.replace('-', "_"))))
+        .or_else(|_| env::var("CC"))
+        .unwrap_or_else(|_| "cc".to_string());
+    let mut words = cc.split_whitespace();
+    let program = words.next().expect("CC names no compiler");
+
+    let mut cmd = Command::new(program);
+    cmd.args(words);
+    for dir in ruby_include_dirs() {
+        cmd.arg(format!("-I{dir}"));
+    }
+    cmd.arg("-fPIC").arg("-c").arg("-o").arg(&object).arg(&source);
+    let status = cmd.status().unwrap_or_else(|e| panic!("failed to run {program}: {e}"));
+    assert!(status.success(), "compiling {} with {cc} failed", source.display());
+    println!("cargo:rustc-link-arg={}", object.display());
 }
 
-fn collect_archives(dir: &Path, depth: u8, out: &mut Vec<(SystemTime, PathBuf)>) {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            if depth < 4 {
-                collect_archives(&path, depth + 1, out);
-            }
-        } else if path.file_name().is_some_and(|name| {
-            let name = name.to_string_lossy();
-            name.starts_with("libcompiled-") && name.ends_with(".a")
-        }) {
-            if let Ok(modified) = entry.metadata().and_then(|m| m.modified()) {
-                out.push((modified, path));
+/// The target Ruby's header directories: the cross rbconfig entries the
+/// Makefile exports as RBCONFIG_<key>, or the running Ruby's own rbconfig.
+fn ruby_include_dirs() -> Vec<String> {
+    let mut dirs: Vec<String> = ["RBCONFIG_rubyhdrdir", "RBCONFIG_rubyarchhdrdir"]
+        .iter()
+        .filter_map(|key| env::var(key).ok())
+        .collect();
+    if dirs.is_empty() {
+        let ruby = env::var("RUBY").unwrap_or_else(|_| "ruby".to_string());
+        let script = r#"print [RbConfig::CONFIG["rubyhdrdir"], RbConfig::CONFIG["rubyarchhdrdir"]].join("\n")"#;
+        if let Ok(output) = Command::new(ruby).args(["--disable-gems", "-rrbconfig", "-e", script]).output() {
+            if output.status.success() {
+                dirs = String::from_utf8_lossy(&output.stdout)
+                    .lines()
+                    .filter(|line| !line.is_empty())
+                    .map(str::to_string)
+                    .collect();
             }
         }
     }
+    dirs
 }
