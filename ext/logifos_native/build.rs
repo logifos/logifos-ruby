@@ -30,18 +30,27 @@ fn main() {
 }
 
 fn ruby_at_least_4_1() -> bool {
-    let major = env::var("DEP_RB_MAJOR").ok().and_then(|v| v.parse::<u32>().ok());
-    let minor = env::var("DEP_RB_MINOR").ok().and_then(|v| v.parse::<u32>().ok());
+    let major = env::var("DEP_RB_MAJOR")
+        .ok()
+        .and_then(|v| v.parse::<u32>().ok());
+    let minor = env::var("DEP_RB_MINOR")
+        .ok()
+        .and_then(|v| v.parse::<u32>().ok());
     matches!((major, minor), (Some(m), Some(n)) if m > 4 || (m == 4 && n >= 1))
 }
 
 fn compile_stable_api_shims() {
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
-    let manifest_dir = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    let manifest_dir =
+        PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let source = manifest_dir.join("src").join("stable_api_shims.c");
     let object = out_dir.join("stable_api_shims.o");
     println!("cargo:rerun-if-changed={}", source.display());
-    for key in ["RBCONFIG_CC", "RBCONFIG_rubyhdrdir", "RBCONFIG_rubyarchhdrdir"] {
+    for key in [
+        "RBCONFIG_CC",
+        "RBCONFIG_rubyhdrdir",
+        "RBCONFIG_rubyarchhdrdir",
+    ] {
         println!("cargo:rerun-if-env-changed={key}");
     }
 
@@ -69,7 +78,11 @@ fn compile_stable_api_shims() {
         .arg(&line)
         .status()
         .unwrap_or_else(|e| panic!("failed to run sh -c {line}: {e}"));
-    assert!(status.success(), "compiling {} with {cc} failed", source.display());
+    assert!(
+        status.success(),
+        "compiling {} with {cc} failed",
+        source.display()
+    );
     println!("cargo:rustc-link-arg={}", object.display());
 }
 
@@ -87,7 +100,10 @@ fn ruby_include_dirs() -> Vec<String> {
     if dirs.is_empty() {
         let ruby = env::var("RUBY").unwrap_or_else(|_| "ruby".to_string());
         let script = r#"print [RbConfig::CONFIG["rubyhdrdir"], RbConfig::CONFIG["rubyarchhdrdir"]].join("\n")"#;
-        if let Ok(output) = Command::new(ruby).args(["--disable-gems", "-rrbconfig", "-e", script]).output() {
+        if let Ok(output) = Command::new(ruby)
+            .args(["--disable-gems", "-rrbconfig", "-e", script])
+            .output()
+        {
             if output.status.success() {
                 dirs = String::from_utf8_lossy(&output.stdout)
                     .lines()
