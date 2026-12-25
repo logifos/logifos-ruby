@@ -39,13 +39,19 @@ fn ruby_at_least_4_1() -> bool {
     matches!((major, minor), (Some(m), Some(n)) if m > 4 || (m == 4 && n >= 1))
 }
 
-/// The libcompiled-*.a under rb-sys's build output beside this crate's
-/// (`target/<triple>/<profile>/build/rb-sys*/…/out/cc/`), when its stable API
-/// fell back to the compiled C shims; the newest when several builds left one.
+/// The libcompiled-*.a under rb-sys's build output beside this crate's, in
+/// the `build/` directory both outputs live under whatever cargo's layout
+/// (`build/rb-sys-<hash>/out/cc/` or `build/rb-sys/<hash>/out/cc/`), when
+/// its stable API fell back to the compiled C shims; the newest when several
+/// builds left one.
 fn rb_sys_stable_api_archive() -> Option<PathBuf> {
     let out_dir = PathBuf::from(env::var_os("OUT_DIR")?);
+    let builds = out_dir
+        .ancestors()
+        .find(|dir| dir.file_name().is_some_and(|name| name == "build"))?
+        .to_path_buf();
     let mut candidates: Vec<(SystemTime, PathBuf)> = Vec::new();
-    for build in fs::read_dir(out_dir.join("../..")).ok()?.flatten() {
+    for build in fs::read_dir(builds).ok()?.flatten() {
         if build.file_name().to_string_lossy().starts_with("rb-sys") {
             collect_archives(&build.path(), 0, &mut candidates);
         }
