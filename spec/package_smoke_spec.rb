@@ -17,7 +17,7 @@ RSpec.describe "the installed gem" do
     lib/logifos/native_runtime.rb lib/logifos/response.rb lib/logifos/results.rb
     lib/logifos/version.rb
     ext/logifos_native/Cargo.toml ext/logifos_native/build.rs ext/logifos_native/extconf.rb
-    ext/logifos_native/src/lib.rs
+    ext/logifos_native/src/lib.rs ext/logifos_native/src/stable_api_shims.c
     ext/logifos_cdylib/Cargo.toml ext/logifos_cdylib/src/lib.rs
     vendor/moxml/Cargo.toml
     vendor/moxml/src/bin/export_rows.rs vendor/moxml/src/document/error.rs
