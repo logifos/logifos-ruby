@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+require_relative "config"
+require_relative "errors"
+require_relative "results"
+
 module Logifos
   # The batch op and the page-batched render helper, over the runtime's
   # transport: a batch parse (limits only — parse reads no fonts) then a batch

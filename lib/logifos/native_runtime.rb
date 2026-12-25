@@ -5,6 +5,7 @@
 require "digest/sha2"
 require "json"
 require_relative "batch"
+require_relative "config"
 require_relative "native_library"
 require_relative "response"
 require_relative "results"

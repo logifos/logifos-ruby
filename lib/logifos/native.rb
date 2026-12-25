@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "ractor_support"
+
 module Logifos
   # The MRI tier: the platform gem's compiled extension defines the
   # transport queries and `request_v1` below through magnus (logifos-rs's
