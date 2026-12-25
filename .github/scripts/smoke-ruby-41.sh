@@ -24,7 +24,9 @@ released_ruby() {
 if ! released_ruby; then
   echo "setup-ruby's Ruby 4.1 is a prerelease ($(ruby -e 'print RUBY_DESCRIPTION')); building the released $RELEASE"
   work="$(mktemp -d)"
-  prefix="$work/ruby-$RELEASE"
+  # Not $work/ruby-$RELEASE: the tarball extracts to that, and configure
+  # refuses a prefix equal to the source directory.
+  prefix="$work/ruby-$RELEASE-install"
   if [ "$(uname -s)" = Linux ]; then
     sudo apt-get update -qq
     sudo apt-get install -y -qq libssl-dev libyaml-dev libreadline-dev zlib1g-dev libffi-dev >/dev/null
