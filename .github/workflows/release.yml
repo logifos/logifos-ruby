@@ -206,6 +206,7 @@ jobs:
     if: needs.prepare-version.outputs.release == 'true'
     outputs:
       result: ${{ steps.fetch.outputs.result }}
+      platforms: ${{ steps.platforms.outputs.platforms }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -228,6 +229,23 @@ jobs:
           stable-ruby-versions: |
             only: [3.2, 3.3, 3.4, 4.0]
 
+      # parsanol-ruby#710: publish the glibc linux gems as -linux-gnu. A bare
+      # `-linux` gem also matches a musl host (Gem::Platform#=== treats the
+      # unsuffixed linux platform as compatible with -linux-musl), so Alpine
+      # resolved the glibc build instead of the -linux-musl one. The -gnu
+      # suffix matches only glibc hosts; the musl platform names stay.
+      - name: Name the glibc platforms -linux-gnu
+        id: platforms
+        env:
+          RESULT: ${{ steps.fetch.outputs.result }}
+        run: |
+          echo "platforms=$(jq -c '
+            ."supported-ruby-platforms"
+            | map(if . == "x86_64-linux" then "x86_64-linux-gnu"
+                  elif . == "aarch64-linux" then "aarch64-linux-gnu"
+                  elif . == "arm-linux" then "arm-linux-gnu"
+                  else . end)' <<< "$RESULT")" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build native gems
     needs: [prepare-version, ci-data]
@@ -236,7 +254,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby-platform: ${{ fromJSON(needs.ci-data.outputs.result).supported-ruby-platforms }}
+        ruby-platform: ${{ fromJSON(needs.ci-data.outputs.platforms) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -246,18 +264,31 @@ jobs:
         with:
           ruby-version: "3.4"
 
-      # Ruby 4.1 platform gems: rb_sys 0.9.130 pins rake-compiler-dock 1.12.0,
-      # whose cross-rubies map has no Ruby 4.1. The rb-sys docker image tag
-      # docker-rake-compiler-dock-1.13 (built on rake-compiler-dock 1.13.0.rc1)
-      # carries Ruby 4.1.0. Pass its ruby set via RUBY_CC_VERSION, which
+      # parsanol-ruby#710: the rbsys registry publishes no arm-linux-gnu
+      # image; the arm-linux image is the same arm-unknown-linux-gnueabihf
+      # toolchain and its rake-compiler config matches the arm-linux-gnu
+      # target name, so the arm gnu build rides it via RCD_IMAGE.
+      - name: Point the arm-linux-gnu build at the arm-linux image
+        if: matrix.ruby-platform == 'arm-linux-gnu'
+        run: echo "RCD_IMAGE=rbsys/arm-linux:docker-rake-compiler-dock-1.13" >> "$GITHUB_ENV"
+
+      # The image and the cross ruby set are the ones the branch train builds
+      # with (parsanol-ruby#736): pass the set via RUBY_CC_VERSION, which
       # rb-sys-dock reads directly when --ruby-versions is omitted (the
-      # --ruby-versions resolver would read the pinned 1.12.0 map and reject
-      # 4.1), and select the image with tag. Drop this when a stable rb_sys
-      # ships a 4.1-capable dock.
+      # resolver would read the rake-compiler-dock map pinned by the
+      # installed rb_sys, which has no 4.1), and select the image with tag.
+      #
+      # Ruby 4.1 platform gems are withheld (parsanol-ruby#701): the 1.13
+      # images were built on 2026-12-07 and carry 4.1.0-preview1, whose ABI
+      # is superseded by preview2 and by the 4.1.0 final release. A released
+      # Ruby compiles no ABI gate, so a preview1 binary would load silently
+      # instead of failing loudly. Restore `4.1.0:` here and in gem-build.yml
+      # together, once an rbsys/* image carries 4.1.0 final or preview2;
+      # smoke-ruby-41 loads the 4.1 binary whenever one rides the gem.
       - uses: oxidize-rb/actions/cross-gem@v1
         env:
           LOGIFOS_VENDOR_CDYLIB: "1"
-          RUBY_CC_VERSION: "4.1.0:4.0.7:3.4.11:3.3.12:3.2.11"
+          RUBY_CC_VERSION: "4.0.7:3.4.11:3.3.12:3.2.11"
         id: cross-gem
         with:
           platform: ${{ matrix.ruby-platform }}
@@ -269,20 +300,10 @@ jobs:
       - name: Assert both engine tiers ride the gem
         run: ruby .github/scripts/assert_bundled_engine.rb ${{ steps.cross-gem.outputs.gem-path }}
 
-      # RubyGems matches an unversioned linux platform (x86_64-linux) against
-      # musl too and picks it over -linux-musl on Alpine (parsanol-ruby#710);
-      # the GNU linux gems are named for their libc so musl resolves to -musl.
-      - name: Name the GNU Linux gem for its libc
-        id: linux-gnu
-        run: |
-          gem_path=$(ruby .github/scripts/rename_linux_platform.rb \
-            "${{ steps.cross-gem.outputs.gem-path }}" "${{ matrix.ruby-platform }}")
-          echo "gem-path=$gem_path" >> "$GITHUB_OUTPUT"
-
       - uses: actions/upload-artifact@v7
         with:
           name: cross-gem-${{ matrix.ruby-platform }}
-          path: ${{ steps.linux-gnu.outputs.gem-path }}
+          path: pkg/*-${{ matrix.ruby-platform }}.gem
           if-no-files-found: error
 
   # Ruby >= 3.2 (our floor) never shipped a legacy-MinGW build: the
@@ -331,7 +352,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: cross-gem-x86_64-linux
+          name: cross-gem-x86_64-linux-gnu
           path: pkg/
 
       - name: Install and test gem
@@ -353,7 +374,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: cross-gem-aarch64-linux
+          name: cross-gem-aarch64-linux-gnu
           path: pkg/
 
       - name: Install and test gem
@@ -449,9 +470,45 @@ jobs:
           gem install pkg/logifos-*.gem --verbose
           ruby .github/scripts/test_installed_gem.rb
 
+  # Smoke test the Ruby 4.1 native binary when the gem carries one
+  # (parsanol-ruby#701/#704): the 1.8.20.5-.7 4.1 binaries were built
+  # against 4.1.0-preview1 and fail on 4.1.0-preview2 with "incompatible
+  # ABI version of binary" — no release job ever loaded the 4.1 binary.
+  # While the 4.1 entry is withheld from RUBY_CC_VERSION (no
+  # preview2-capable dock image) the platform gem carries no 4.1 binary:
+  # unpack to inspect whether one rides the gem; absent passes, present
+  # installs on 4.1 and loads it so an ABI-mismatched binary fails here
+  # first.
+  smoke-ruby-41:
+    name: Smoke test Ruby 4.1 ABI
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.1"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cross-gem-x86_64-linux-gnu
+          path: pkg/
+
+      - name: Load the Ruby 4.1 native binary when the gem carries one
+        run: |
+          unpacked=$(mktemp -d)
+          gem unpack pkg/logifos-*.gem --target "$unpacked"
+          if find "$unpacked" -path '*/lib/logifos/4.1/logifos_native.*' | grep -q .; then
+            gem install pkg/logifos-*.gem --verbose
+            ruby -e 'require "logifos/4.1/logifos_native"; puts "Ruby 4.1 native binary loaded"'
+          else
+            echo "no Ruby 4.1 binary in this gem (withheld: no preview2-capable dock image)"
+          fi
+
   release:
     name: Release
-    needs: [prepare-version, build, stub-x64-mingw32, smoke-linux, smoke-linux-arm, smoke-macos-arm, smoke-macos-intel, smoke-windows, smoke-windows-arm]
+    needs: [prepare-version, build, stub-x64-mingw32, smoke-linux, smoke-linux-arm, smoke-macos-arm, smoke-macos-intel, smoke-windows, smoke-windows-arm, smoke-ruby-41]
     if: needs.prepare-version.outputs.release == 'true'
     runs-on: ubuntu-22.04
     steps:

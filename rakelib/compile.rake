@@ -18,16 +18,28 @@ RbSys::ExtensionTask.new("logifos_native", gemspec) do |ext|
     next if spec.platform == Gem::Platform::RUBY
 
     plat = spec.platform.to_s
-    triple = begin
-      RbSys::ToolchainInfo::DATA.fetch(plat).fetch("rust-target")
-    rescue KeyError
-      { "arm-linux-musl" => "arm-unknown-linux-musleabihf" }.fetch(plat)
-    end
+    # parsanol-ruby#710: the glibc Linux platforms are named -linux-gnu;
+    # rb_sys's table keeps the bare -linux keys (the -gnu names are
+    # aliases), and arm has no alias entry.
+    alias_data = RbSys::ToolchainInfo::DATA.values.find { |data| Array(data["aliases"]).include?(plat) }
+    data = RbSys::ToolchainInfo::DATA[plat] || alias_data
+    triple = if data
+               data.fetch("rust-target")
+             else
+               { "arm-linux-gnu" => "arm-unknown-linux-gnueabihf",
+                 "arm-linux-musl" => "arm-unknown-linux-musleabihf" }.fetch(plat)
+             end
 
     sh "cargo", "build", "--release", "-p", "logifos_cdylib", "--target", triple
     art = Dir["target/#{triple}/release/liblogifos.{so,dylib,dll}",
               "target/#{triple}/release/logifos.dll"].first
     raise "cdylib artifact not found for #{plat} (#{triple})" unless art
+
+    # rake-compiler derives required_ruby_version from the built Ruby set
+    # ("< 4.1.dev" when 4.0 is the newest binary), which refuses every newer
+    # Ruby outright (parsanol-ruby#701/#704): keep the gemspec's own floor —
+    # a Ruby past the built binaries runs the ffi cdylib tier.
+    spec.required_ruby_version = gemspec.required_ruby_version
 
     # rake-compiler stages callback-added files FROM the project tree —
     # the source file must exist there when the staging task runs. The MRI

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "forwardable"
+require_relative "native_runtime"
 
 module Logifos
   # The operating state of one logifos runtime: the engine handle (a

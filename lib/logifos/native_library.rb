@@ -2,6 +2,7 @@
 
 require "ffi"
 require_relative "errors"
+require_relative "native"
 
 module Logifos
   # The ABI's owned, length-delimited response. Only its allocator may free it.
