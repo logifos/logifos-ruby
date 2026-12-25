@@ -85,3 +85,18 @@ Ractor safety: Logifos works inside Ruby Ractors, on both tiers.
   Ractor on Ruby 3.2 and 3.3.
 * `spec/logifos/ractor_spec.rb` covers the ffi tier, the extension tier,
   parallel Ractors and the first-use load.
+
+== Logifos 0.1.41
+
+Ruby 4.1.0 (released 2026-12-25) is a binary platform: every platform gem
+carries the MRI extension for Ruby 4.1 beside 3.2 through 4.0.
+
+* The published rake-compiler-dock images carry 4.1.0-preview1 only, whose
+  ABI a released 4.1 interpreter would load silently, so the cross-gem trains
+  cross-build the released Ruby 4.1.0 inside the container first (the way
+  rake-compiler-dock's own image build does) and build the extension for it.
+* `RUBY_CC_VERSION` gains 4.1.0; the two-tier guard requires the 4.1 extension
+  on every platform gem, Windows ARM64 included.
+* The Ruby 4.1 smokes install the x86_64 and ARM64 Linux gems and the macOS
+  ARM64 gem on the released 4.1 and load the extension; the Windows 4.1 legs
+  wait for RubyInstaller 4.1.

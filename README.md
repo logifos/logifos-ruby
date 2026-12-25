@@ -12,9 +12,8 @@ binds the engine through magnus and hands Ruby the response bytes directly,
 and the portable engine cdylib (`lib/logifos/native/liblogifos`), which the
 ffi-gem tier loads when the extension is absent (TruffleRuby, an MRI whose
 extension did not build). The platform gems carry binaries for Ruby 3.2
-through 4.0 and keep the gemspec's own floor (`>= 3.2.0`): a newer Ruby —
-4.1 today, whose binary is withheld until a 4.1.0-capable dock image exists
-(parsanol-ruby#701) — installs the platform gem and runs the ffi cdylib tier.
+through 4.1 and keep the gemspec's own floor (`>= 3.2.0`): a Ruby newer than
+the binaries installs the platform gem and runs the ffi cdylib tier.
 The source gem compiles the extension on install.
 `Logifos::NativeRuntime.new` picks the extension when it loaded and the cdylib
 otherwise, so a plain install works with no setup:
@@ -254,14 +253,16 @@ Bundler creates a local `Gemfile.lock`; it is not committed.
 Platform gems come only from the cross-gem train (`gem-build.yml` on push and
 `release.yml` by dispatch), which asserts that both engine tiers ride every
 platform gem, builds with the release's dock image and cross ruby set
-(`RUBY_CC_VERSION` 4.0.7/3.4.11/3.3.12/3.2.11), and installs the gem on six
-platforms before publishing. The GNU Linux gems are built under their
+(`RUBY_CC_VERSION` 4.1.0/4.0.7/3.4.11/3.3.12/3.2.11), and installs the gem on
+six platforms before publishing. The GNU Linux gems are built under their
 libc-explicit platform names (`x86_64-linux-gnu`, `aarch64-linux-gnu`,
 `arm-linux-gnu`) beside their `-linux-musl` siblings, so RubyGems on Alpine
-resolves the musl gem rather than a glibc build. The Ruby 4.1 binary is
-withheld from that set (every published dock image carries 4.1.0-preview1,
-whose ABI a 4.1.0 final interpreter loads silently — parsanol-ruby#701);
-`smoke-ruby-41` loads a 4.1 binary whenever one rides the gem. There
+resolves the musl gem rather than a glibc build. The published dock images
+carry 4.1.0-preview1 only, so the train cross-builds the released Ruby 4.1.0
+inside the container first (`.github/scripts/cross-ruby-4.1.0.sh`, the way
+rake-compiler-dock's image build does; logifos-ruby#116), and the
+`smoke-ruby-41` jobs install the Linux and macOS gems on the released 4.1
+and load the extension. There
 are no migrations: no earlier version was released.
 
 ## License
