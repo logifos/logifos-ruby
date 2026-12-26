@@ -55,10 +55,11 @@ fi
 
 # rake-compiler uses sources/ruby-<version>.tar.gz when it is there, and
 # downloads the pristine tarball otherwise: the cross-build patches beside
-# this script (rake-compiler-dock's two from build/patches2, which apply to
-# 4.1.0 unchanged, and the 0003 one adding <linux/types.h> for the statx
-# file-id block musl's headers do not type) ride the source the build
-# extracts.
+# this script — rake-compiler-dock's `build/patches2/ruby-4.1.0` set as of
+# its 4.1.0 pull request (rake-compiler/rake-compiler-dock#226, tracked in
+# #222): the two 4.1 cross-build fixes (ruby/ruby#19354, #19376) and the
+# musl fix that types the statx file ids with uint32_t/uint64_t
+# (ruby/ruby#21211) — ride the source the build extracts.
 mkdir -p "$RCD/sources"
 tarball="$RCD/sources/ruby-$VERSION.tar.gz"
 if [ ! -f "$tarball" ]; then

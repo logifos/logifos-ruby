@@ -262,8 +262,10 @@ libc-explicit platform names (`x86_64-linux-gnu`, `aarch64-linux-gnu`,
 resolves the musl gem rather than a glibc build. The published dock images
 carry 4.1.0-preview1 only, so the train cross-builds the released Ruby 4.1.0
 inside the container first (`.github/scripts/cross-ruby-4.1.0.sh`, the way
-rake-compiler-dock's image build does, with a patch for the statx file-id
-block musl's headers do not type; logifos-ruby#116), and the `smoke-ruby-41`
+rake-compiler-dock's image build does, with the same three 4.1.0 cross-build
+patches as rake-compiler-dock's own 4.1.0 update — PR #226, tracked in #222 —
+whose musl fix types the statx file ids with `uint32_t`/`uint64_t`;
+logifos-ruby#116), and the `smoke-ruby-41`
 jobs install the Linux and macOS gems on the released 4.1 and load the
 extension. The darwin 4.1 cross build compiles rb-sys's two stable-API shims
 itself (`ext/logifos_native/build.rs`: rb-sys-dock's `runas` resets the

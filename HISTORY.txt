@@ -109,3 +109,19 @@ macOS platform gem carries the MRI extension for Ruby 4.1 beside 3.2 through
   shim object came out of the host compiler, so the 4.1 bundle died on its
   first request ("dyld: missing symbol called") until the macOS 4.1 smoke
   caught it.
+
+== Logifos 0.1.42
+
+Ruby 4.1.0 support rides the upstream work: the vendored cross-build patches
+are rake-compiler-dock's own 4.1.0 set (rake-compiler/rake-compiler-dock#226,
+tracked in #222).
+
+* The musl fix is upstream's: the statx file ids in file.c are typed with
+  uint32_t/uint64_t (ruby/ruby#21211) instead of including <linux/types.h>;
+  the two cross-build fixes keep their upstream names and content.
+* No other change: the platform gems and the Ruby 4.1 smokes are those of
+  0.1.41. When rake-compiler-dock releases its 4.1.0 images the pre-script
+  is dropped (logifos-ruby#118).
+* The Ruby 4.1 smokes no longer build the released interpreter themselves:
+  ruby/setup-ruby v1.350.0 ships 4.1.0, so `ruby-version: "4.1"` is the
+  released Ruby, and the smoke refuses a prerelease by name instead.

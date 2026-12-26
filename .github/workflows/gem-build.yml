@@ -92,8 +92,10 @@ jobs:
       # 4.1.0-preview1 only (ABI 7; the final is ABI 8, and a released Ruby
       # compiles no ABI gate), so the pre-script cross-builds the released
       # 4.1.0 inside the container the way rake-compiler-dock's image build
-      # does, before the gem build. Drop the pre-script once an rbsys image
-      # carries 4.1.0 (logifos-ruby#118). The Windows gems stay at 3.2-4.0:
+      # does, before the gem build (the same patches as
+      # rake-compiler-dock's 4.1.0 update, rake-compiler/rake-compiler-dock#226
+      # tracked in #222). Drop the pre-script once an rbsys image carries
+      # 4.1.0 (logifos-ruby#118). The Windows gems stay at 3.2-4.0:
       # magnus 0.9.4 does not compile against Ruby 4.1 on LLP64
       # (logifos-ruby#117), and the pre-script skips them too.
       - uses: oxidize-rb/actions/cross-gem@v1.5.0
