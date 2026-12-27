@@ -142,3 +142,12 @@ receipt the engine returns beside the SVG.
   loaded engine, the supplied face and the parse's contract; the shipped
   artifact audit fetches the pinned face for it.
 * The engine pin moves to the revision that emits the receipt.
+
+== Logifos 0.1.44
+
+Receipt verification (#123): `Logifos::Receipt#verify?(svg)` returns true when
+the SHA-256 of the document's UTF-8 bytes equals the receipt's `svg_sha256` —
+the check a consumer holding an SVG and its receipt runs without an engine
+call. A changed byte returns false. The installed-gem smoke verifies its
+rendered document and refuses a changed one; the engine pin moves to the
+main the release ships.

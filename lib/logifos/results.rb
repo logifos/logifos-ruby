@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "digest"
+
 require_relative "errors"
 require_relative "ractor_support"
 
@@ -233,6 +235,13 @@ module Logifos
     def to_h
       { svg_sha256: svg_sha256, engine_version: engine_version,
         fonts: fonts.map(&:to_h), formula_contract: formula_contract.to_h }
+    end
+
+    # Whether the receipt names this document: the SHA-256 of the SVG's UTF-8
+    # bytes equals `svg_sha256` (rs#267, #123). A changed byte fails; the
+    # check needs no engine call.
+    def verify?(svg)
+      Digest::SHA256.hexdigest(svg) == svg_sha256
     end
 
     def ==(other)

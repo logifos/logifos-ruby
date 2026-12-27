@@ -74,4 +74,19 @@ RSpec.describe Logifos::Receipt, :aggregate_failures do
   it "refuses a receipt with an extra field or a wrong type" do
     malformed_receipts.each { |bad| expect_refused(bad) }
   end
+
+  describe "#verify?" do
+    let(:document) { "<svg xmlns=\"http://www.w3.org/2000/svg\"><path/></svg>" }
+    let(:receipt) { described_class.from_wire(wire.merge("svg_sha256" => Digest::SHA256.hexdigest(document))) }
+
+    it "names the document its svg_sha256 hashes" do
+      expect(receipt.verify?(document)).to be(true)
+    end
+
+    it "refuses a document changed by a byte or replaced" do
+      expect(receipt.verify?(document.sub("<path/>", "<path />"))).to be(false)
+      expect(receipt.verify?("#{document} ")).to be(false)
+      expect(receipt.verify?("")).to be(false)
+    end
+  end
 end
