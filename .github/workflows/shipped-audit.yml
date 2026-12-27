@@ -36,7 +36,23 @@ jobs:
           ruby-version: "3.4"
       - name: Install published gem into a sandbox
         run: |
-          gem install logifos --install-dir "$HOME/audit-gem" --no-document
+          # The release commit's version: install exactly it, and wait out the
+          # registry index lag rather than auditing the previous release.
+          version="$(sed -n 's/^  VERSION = "\(.*\)"/\1/p' lib/logifos/version.rb)"
+          echo "auditing logifos $version"
+          installed=""
+          for attempt in $(seq 1 20); do
+            if gem install logifos --version "$version" --install-dir "$HOME/audit-gem" --no-document; then
+              installed="yes"
+              break
+            fi
+            echo "logifos $version is not served yet (attempt $attempt); waiting"
+            sleep 15
+          done
+          if [ -z "$installed" ]; then
+            echo "logifos $version never appeared on rubygems" >&2
+            exit 1
+          fi
           echo "GEM_PATH=$HOME/audit-gem" >> "$GITHUB_ENV"
       # The engine's grading face, from the source its corpus/fonts.json pins.
       - name: Fetch the grading font
