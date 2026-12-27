@@ -18,10 +18,17 @@ RSpec.describe Logifos::BatchOutcome, :aggregate_failures do
     Logifos::EngineError.new(code: "RESOURCE_LIMIT", message: "too large", path: "/options", stage: "contract")
   end
 
+  def rendered(svg)
+    { "svg" => svg,
+      "receipt" => { "svg_sha256" => Digest::SHA256.hexdigest(svg), "engine_version" => "0.1.2",
+                     "fonts" => [], "formula_contract" => contract } }
+  end
+
   def malformed
     [{}, { "ok" => true }, { "ok" => true, "result" => {} },
-     { "ok" => true, "result" => { "svg" => "<svg/>" }, "error" => nil },
-     { "ok" => "yes", "result" => { "svg" => "<svg/>" } },
+     { "ok" => true, "result" => rendered("<svg/>"), "error" => nil },
+     { "ok" => true, "result" => { "svg" => "<svg/>" } },
+     { "ok" => "yes", "result" => rendered("<svg/>") },
      { "ok" => false }, { "ok" => false, "error" => { "code" => "INVALID_SOURCE" } }]
   end
 
@@ -33,12 +40,13 @@ RSpec.describe Logifos::BatchOutcome, :aggregate_failures do
     expect(outcome.result.model).to eq(model)
   end
 
-  it "carries an svg result" do
-    outcome = described_class.from_wire({ "ok" => true, "result" => { "svg" => "<svg/>" } })
+  it "carries an svg result with its receipt" do
+    outcome = described_class.from_wire({ "ok" => true, "result" => rendered("<svg/>") })
 
     expect([outcome.ok?, outcome.error]).to eq([true, nil])
     expect(outcome.result).to be_a(Logifos::SvgResult)
     expect(outcome.result.svg).to eq("<svg/>")
+    expect(outcome.result.receipt).to be_a(Logifos::Receipt)
   end
 
   it "carries a typed refusal" do

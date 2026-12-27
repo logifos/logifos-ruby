@@ -164,20 +164,105 @@ module Logifos
     end
   end
 
-  # The result of a render: the SVG document.
-  class SvgResult
-    attr_reader :svg
+  # One face a render drew on, as the receipt names it (rs#267).
+  class ReceiptFont
+    FIELDS = %w[face_index id sha256].freeze
+
+    attr_reader :id, :sha256, :face_index
 
     def self.from_wire(hash)
-      unless hash.is_a?(Hash) && hash.keys == ["svg"] && hash["svg"].is_a?(String)
+      unless hash.is_a?(Hash) && hash.keys.sort == FIELDS && hash["id"].is_a?(String) &&
+             hash["sha256"].is_a?(String) && hash["face_index"].is_a?(Integer)
+        raise ProtocolError, "the receipt font is malformed"
+      end
+
+      new(**hash.transform_keys(&:to_sym))
+    end
+
+    def initialize(id:, sha256:, face_index:)
+      @id = RactorSupport.deep_freeze(id)
+      @sha256 = RactorSupport.deep_freeze(sha256)
+      @face_index = face_index
+      freeze
+    end
+
+    def to_h
+      { id: id, sha256: sha256, face_index: face_index }
+    end
+
+    def ==(other)
+      other.is_a?(ReceiptFont) && to_h == other.to_h
+    end
+    alias eql? ==
+
+    def hash
+      [self.class, to_h].hash
+    end
+  end
+
+  # The render receipt (rs#267): the SVG's SHA-256, the engine version, the
+  # faces the layout drew on and the Formula contract identity.
+  class Receipt
+    FIELDS = %w[engine_version fonts formula_contract svg_sha256].freeze
+
+    attr_reader :svg_sha256, :engine_version, :fonts, :formula_contract
+
+    def self.from_wire(hash)
+      raise ProtocolError, "the render receipt is malformed" unless wire?(hash)
+
+      new(svg_sha256: hash["svg_sha256"], engine_version: hash["engine_version"],
+          fonts: hash["fonts"].map { |font| ReceiptFont.from_wire(font) },
+          formula_contract: ContractIdentity.from_wire(hash["formula_contract"]))
+    end
+
+    def self.wire?(hash)
+      hash.is_a?(Hash) && hash.keys.sort == FIELDS && hash["svg_sha256"].is_a?(String) &&
+        hash["engine_version"].is_a?(String) && hash["fonts"].is_a?(Array) &&
+        hash["formula_contract"].is_a?(Hash)
+    end
+    private_class_method :wire?
+
+    def initialize(svg_sha256:, engine_version:, fonts:, formula_contract:)
+      @svg_sha256 = RactorSupport.deep_freeze(svg_sha256)
+      @engine_version = RactorSupport.deep_freeze(engine_version)
+      @fonts = RactorSupport.deep_freeze(fonts)
+      @formula_contract = formula_contract
+      freeze
+    end
+
+    def to_h
+      { svg_sha256: svg_sha256, engine_version: engine_version,
+        fonts: fonts.map(&:to_h), formula_contract: formula_contract.to_h }
+    end
+
+    def ==(other)
+      other.is_a?(Receipt) && to_h == other.to_h
+    end
+    alias eql? ==
+
+    def hash
+      [self.class, to_h].hash
+    end
+  end
+
+  # The result of a render: the SVG document and its receipt (rs#267).
+  class SvgResult
+    FIELDS = %w[receipt svg].freeze
+
+    attr_reader :svg, :receipt
+
+    def self.from_wire(hash)
+      unless hash.is_a?(Hash) && hash.keys.sort == FIELDS && hash["svg"].is_a?(String) &&
+             hash["receipt"].is_a?(Hash)
         raise ProtocolError, "the render result is malformed"
       end
 
-      new(hash["svg"])
+      new(hash["svg"], Receipt.from_wire(hash["receipt"]))
     end
 
-    def initialize(svg)
+    def initialize(svg, receipt)
       @svg = RactorSupport.deep_freeze(svg)
+      @receipt = receipt
       freeze
     end
 
@@ -245,7 +330,7 @@ module Logifos
     def self.result_from_wire(hash)
       raise ProtocolError, "the batch outcome is malformed" unless hash.is_a?(Hash)
 
-      if hash.keys == ["svg"]
+      if hash.keys.sort == %w[receipt svg]
         SvgResult.from_wire(hash)
       elsif hash.keys.sort == %w[formula_contract model]
         ParsedFormula.from_wire(hash)

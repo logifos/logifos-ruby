@@ -125,3 +125,20 @@ tracked in #222).
 * The Ruby 4.1 smokes no longer build the released interpreter themselves:
   ruby/setup-ruby v1.350.0 ships 4.1.0, so `ruby-version: "4.1"` is the
   released Ruby, and the smoke refuses a prerelease by name instead.
+
+== Logifos 0.1.43
+
+Render receipts (logifos-rs#267, #121): every render result now carries the
+receipt the engine returns beside the SVG.
+
+* `SvgResult#receipt` is a `Logifos::Receipt` (deep-frozen,
+  Ractor-shareable): `svg_sha256` of the document's UTF-8 bytes,
+  `engine_version`, `fonts` — the `Logifos::ReceiptFont` faces the layout
+  drew on, in `fallback_order`, each with its resource `id`, `sha256` and
+  `face_index` — and the `formula_contract` identity.
+* Batch outcomes carry the same receipt (`outcome.result.receipt`).
+* The installed-gem smoke renders through the grading face when
+  `LOGIFOS_FONT` is set and checks the receipt against the document, the
+  loaded engine, the supplied face and the parse's contract; the shipped
+  artifact audit fetches the pinned face for it.
+* The engine pin moves to the revision that emits the receipt.
