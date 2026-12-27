@@ -121,7 +121,9 @@ is the document (`to_s` returns it too) and whose `receipt` (a
 the layout drew on in `fallback_order` (`Logifos::ReceiptFont` with `id`,
 `sha256` and `face_index`), and the `formula_contract` identity — a consumer
 verifies which engine, fonts and contract produced a document from these four
-fields alone. `formula_contract:` accepts a
+fields alone: `receipt.verify?(svg)` returns true when the SHA-256 of the
+document's UTF-8 bytes equals `svg_sha256`, with no engine call.
+`formula_contract:` accepts a
 `Logifos::ContractIdentity` or its Hash. The contract identity must come from
 a parse the caller made or from the caller's pinned Formula schema; the wrapper
 does not invent one. A render without fonts refuses typed with `MISSING_FONT`

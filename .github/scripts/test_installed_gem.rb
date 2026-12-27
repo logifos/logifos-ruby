@@ -36,8 +36,8 @@ unless font_path.empty?
                                  fonts: [Logifos::NativeRuntime.font(id: "audit", bytes: bytes)])
   receipt = result.receipt
   abort "smoke: the render result carries no receipt" unless receipt.is_a?(Logifos::Receipt)
-  abort "smoke: the receipt's svg_sha256 does not match the SVG" unless
-    receipt.svg_sha256 == Digest::SHA256.hexdigest(result.svg)
+  abort "smoke: the receipt does not verify its document" unless receipt.verify?(result.svg)
+  abort "smoke: a changed document verified against its receipt" if receipt.verify?("#{result.svg} ")
   abort "smoke: the receipt's engine version differs from the loaded engine" unless
     receipt.engine_version == runtime.library.engine_version
   abort "smoke: the receipt does not name the supplied face" unless
