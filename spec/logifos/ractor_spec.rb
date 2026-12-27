@@ -123,6 +123,13 @@ RSpec.describe "Logifos with Ruby Ractors", :aggregate_failures, if: RACTOR_SPEC
     JSON.generate("abi_version" => 1, "schema_version" => 1, "ok" => true, "result" => capabilities_result)
   end
 
+  # The wire's render result: the document and its receipt (rs#267).
+  def rendered(svg)
+    { "svg" => svg,
+      "receipt" => { "svg_sha256" => Digest::SHA256.hexdigest(svg), "engine_version" => "0.1.2",
+                     "fonts" => [], "formula_contract" => contract } }
+  end
+
   describe "the context architecture" do
     def context_object_id
       ractor_value(Ractor.new { Logifos::RactorSupport.fetch(:context) { Object.new }.object_id })
@@ -263,7 +270,7 @@ RSpec.describe "Logifos with Ruby Ractors", :aggregate_failures, if: RACTOR_SPEC
   describe "the worker surface through the fixture cdylib" do
     def batch_reply
       JSON.generate("abi_version" => 1, "schema_version" => 1, "ok" => true,
-                    "result" => { "items" => [{ "ok" => true, "result" => { "svg" => "<svg/>" } }] })
+                    "result" => { "items" => [{ "ok" => true, "result" => rendered("<svg/>") }] })
     end
 
     def render_many_sequence
@@ -271,7 +278,7 @@ RSpec.describe "Logifos with Ruby Ractors", :aggregate_failures, if: RACTOR_SPEC
         { "items" => [{ "ok" => true, "result" => { "model" => { "class" => "Math::Formula", "fields" => [] },
                                                     "formula_contract" => contract } }] })
       render = JSON.generate("abi_version" => 1, "schema_version" => 1, "ok" => true,
-                             "result" => { "items" => [{ "ok" => true, "result" => { "svg" => "<svg/>" } }] })
+                             "result" => { "items" => [{ "ok" => true, "result" => rendered("<svg/>") }] })
       [parse, render].map { |body| body.unpack1("H*") }.join(";")
     end
 
@@ -299,7 +306,7 @@ RSpec.describe "Logifos with Ruby Ractors", :aggregate_failures, if: RACTOR_SPEC
       [Logifos::Capabilities.from_wire(capabilities_result),
        Logifos::ParsedFormula.from_wire("model" => { "class" => "Math::Formula", "fields" => [] },
                                         "formula_contract" => contract),
-       Logifos::SvgResult.new('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+       Logifos::SvgResult.new('<svg xmlns="http://www.w3.org/2000/svg"/>', Logifos::Receipt.from_wire(rendered("<svg/>")["receipt"])),
        Logifos::ErrorDetails.from_wire("code" => "X", "message" => "m", "path" => "/p", "stage" => "s"),
        outcome, Logifos::BatchResult.new(items: [outcome])]
     end

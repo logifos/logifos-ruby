@@ -35,6 +35,14 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
                                   "formula_contract" => contract } }
   end
 
+  # The wire's render result: the document and its receipt (rs#267).
+  def rendered(svg)
+    { "svg" => svg,
+      "receipt" => { "svg_sha256" => Digest::SHA256.hexdigest(svg), "engine_version" => "0.1.2",
+                     "fonts" => [{ "id" => "main", "sha256" => "c" * 64, "face_index" => 0 }],
+                     "formula_contract" => contract } }
+  end
+
   def sent_requests
     fixture.state.fetch("inputs").map { |hex| JSON.parse([hex].pack("H*")) }
   end
@@ -82,8 +90,8 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
 
   def order_responses
     [reply_hex("items" => [parsed_item(0), { "ok" => false, "error" => failure }, parsed_item(2)]),
-     reply_hex("items" => [{ "ok" => true, "result" => { "svg" => "<svg data-i=\"0\"/>" } },
-                           { "ok" => true, "result" => { "svg" => "<svg data-i=\"2\"/>" } }])].join(";")
+     reply_hex("items" => [{ "ok" => true, "result" => rendered("<svg data-i=\"0\"/>") },
+                           { "ok" => true, "result" => rendered("<svg data-i=\"2\"/>") }])].join(";")
   end
 
   def parse_batch_request
@@ -110,7 +118,7 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
 
   def notation_responses
     [reply_hex("items" => [parsed_item(0)]),
-     reply_hex("items" => [{ "ok" => true, "result" => { "svg" => "<svg/>" } }])].join(";")
+     reply_hex("items" => [{ "ok" => true, "result" => rendered("<svg/>") }])].join(";")
   end
 
   def expect_notation_requests
@@ -123,10 +131,10 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
   def fallback_responses
     [denied_hex,
      reply_hex("items" => [parsed_item(0)]),
-     reply_hex("items" => [{ "ok" => true, "result" => { "svg" => "<svg data-i=\"0\"/>" } }]),
+     reply_hex("items" => [{ "ok" => true, "result" => rendered("<svg data-i=\"0\"/>") }]),
      reply_hex("items" => [{ "ok" => false, "error" => failure }]),
      reply_hex("items" => [parsed_item(2)]),
-     reply_hex("items" => [{ "ok" => true, "result" => { "svg" => "<svg data-i=\"2\"/>" } }])].join(";")
+     reply_hex("items" => [{ "ok" => true, "result" => rendered("<svg data-i=\"2\"/>") }])].join(";")
   end
 
   def expect_fallback_outcomes(outcomes)
@@ -137,9 +145,9 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
 
   def chunk_responses
     [reply_hex("items" => Array.new(64) { parsed_item(0) }),
-     reply_hex("items" => Array.new(64) { { "ok" => true, "result" => { "svg" => "<svg/>" } } }),
+     reply_hex("items" => Array.new(64) { { "ok" => true, "result" => rendered("<svg/>") } }),
      reply_hex("items" => [parsed_item(0)]),
-     reply_hex("items" => [{ "ok" => true, "result" => { "svg" => "<svg/>" } }])].join(";")
+     reply_hex("items" => [{ "ok" => true, "result" => rendered("<svg/>") }])].join(";")
   end
 
   it "sends the batch items under one options block and returns typed outcomes" do

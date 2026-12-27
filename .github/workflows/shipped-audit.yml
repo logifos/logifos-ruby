@@ -38,5 +38,13 @@ jobs:
         run: |
           gem install logifos --install-dir "$HOME/audit-gem" --no-document
           echo "GEM_PATH=$HOME/audit-gem" >> "$GITHUB_ENV"
+      # The engine's grading face, from the source its corpus/fonts.json pins.
+      - name: Fetch the grading font
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/STIXTwoMath-Regular.ttf" \
+            "https://raw.githubusercontent.com/google/fonts/823468bd7825152bce2b8fd2cf740432ad2fce8d/ofl/stixtwomath/STIXTwoMath-Regular.ttf"
+          echo "562551b15b836e6e01d1b7350909baf3c8c8d83260c1190fbf4544333e6936de  $RUNNER_TEMP/STIXTwoMath-Regular.ttf" | sha256sum -c -
       - name: Smoke the installed gem
+        env:
+          LOGIFOS_FONT: ${{ runner.temp }}/STIXTwoMath-Regular.ttf
         run: ruby .github/scripts/test_installed_gem.rb

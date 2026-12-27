@@ -35,6 +35,20 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
     expect(result.svg).to include("<svg", "viewBox")
   end
 
+  it "carries the receipt of what produced the document" do
+    runtime = described_class.new(library_path: library_path)
+    result = runtime.render_mathml("<math><mi>x</mi></math>", fonts: stix_fonts)
+
+    expect_verified_receipt(runtime, result)
+  end
+
+  it "lists the receipt's faces in fallback order" do
+    runtime = described_class.new(library_path: library_path)
+    result = runtime.render_mathml("<math><mi>x</mi></math>", fonts: two_fonts)
+
+    expect(result.receipt.fonts.map(&:id)).to eq(%w[cambria stix])
+  end
+
   it "parses MathML into a typed formula with its contract identity" do
     parsed = described_class.new(library_path: library_path).parse("<math><mi>x</mi></math>")
 
@@ -119,5 +133,34 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
 
   def expect_invalid_source(outcome)
     expect(outcome.error).to have_attributes(code: "INVALID_SOURCE", path: "/source")
+  end
+
+  # The receipt names the document, the loaded engine, the supplied face and
+  # the parse's contract identity (rs#267), and is Ractor-shareable.
+  def expect_verified_receipt(runtime, result)
+    expect_document_receipt(result)
+    expect_engine_receipt(runtime, result.receipt)
+    expect(Ractor.shareable?(result.receipt)).to be(true)
+  end
+
+  def expect_engine_receipt(runtime, receipt)
+    expect(receipt.engine_version).to eq(runtime.library.engine_version)
+    expect(receipt.formula_contract).to eq(runtime.parse("<math><mi>x</mi></math>").formula_contract)
+  end
+
+  def expect_document_receipt(result)
+    receipt = result.receipt
+    expect(receipt).to be_a(Logifos::Receipt)
+    expect(receipt.svg_sha256).to eq(Digest::SHA256.hexdigest(result.svg))
+    expect(receipt.fonts).to eq([Logifos::ReceiptFont.new(id: "stix", sha256: font_sha256, face_index: 0)])
+  end
+
+  def two_fonts
+    [described_class.font(id: "cambria", bytes: File.binread(font_path)),
+     described_class.font(id: "stix", bytes: File.binread(font_path))]
+  end
+
+  def font_sha256
+    Digest::SHA256.hexdigest(File.binread(font_path))
   end
 end
