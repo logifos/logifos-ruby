@@ -1,0 +1,46 @@
+# magnus 0.9.4 from crates.io, carrying the upstream Ruby 4.1 fix for
+# LLP64 targets (matsadler/magnus b3a19f5d, "use rb_len_t for windows
+# compatibility on Ruby 4.1") until a release includes it (logifos-ruby#117).
+# Same layout as the published crate, minus its tests and examples.
+
+[package]
+name = "magnus"
+version = "0.9.4"
+edition = "2024"
+rust-version = "1.85"
+description = "High level Ruby bindings. Write Ruby extension gems in Rust, or call Ruby code from a Rust binary."
+keywords = ["ruby", "rubygem", "extension", "gem"]
+categories = ["api-bindings", "development-tools::ffi"]
+repository = "https://github.com/matsadler/magnus"
+documentation = "https://docs.rs/magnus/"
+license = "MIT"
+
+[features]
+default = ["old-api", "io"]
+bytes = ["dep:bytes"]
+chrono = ["dep:chrono"]
+embed = ["rb-sys/link-ruby"]
+old-api = []
+rb-sys = []
+io = []
+
+[dependencies]
+bytes = { version = "1", optional = true }
+chrono = { version = "0.4.38", optional = true }
+magnus-macros = "0.9.1"
+rb-sys = { version = "0.9.124", default-features = false, features = [
+    "bindgen-rbimpls",
+    "bindgen-deprecated-types",
+    "stable-api",
+] }
+seq-macro = "0.3"
+
+[build-dependencies]
+rb-sys-env = "0.2.3"
+
+[lib]
+doc-scrape-examples = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]

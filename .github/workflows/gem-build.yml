@@ -95,14 +95,13 @@ jobs:
       # does, before the gem build (the same patches as
       # rake-compiler-dock's 4.1.0 update, rake-compiler/rake-compiler-dock#226
       # tracked in #222). Drop the pre-script once an rbsys image carries
-      # 4.1.0 (logifos-ruby#118). The Windows gems stay at 3.2-4.0:
-      # magnus 0.9.4 does not compile against Ruby 4.1 on LLP64
-      # (logifos-ruby#117), and the pre-script skips them too.
+      # 4.1.0 (logifos-ruby#118). The Windows gems carry 4.1 too: magnus is
+      # vendored with the upstream Ruby 4.1 fix for LLP64 (logifos-ruby#117).
       - uses: oxidize-rb/actions/cross-gem@v1.5.0
         id: cross-gem
         env:
           LOGIFOS_VENDOR_CDYLIB: "1"
-          RUBY_CC_VERSION: ${{ (matrix.ruby-platform == 'x64-mingw-ucrt' || matrix.ruby-platform == 'aarch64-mingw-ucrt') && '4.0.7:3.4.11:3.3.12:3.2.11' || '4.1.0:4.0.7:3.4.11:3.3.12:3.2.11' }}
+          RUBY_CC_VERSION: "4.1.0:4.0.7:3.4.11:3.3.12:3.2.11"
         with:
           platform: ${{ matrix.ruby-platform }}
           tag: "docker-rake-compiler-dock-1.13"
@@ -256,8 +255,9 @@ jobs:
   # parsanol-ruby#704, where a release shipped 4.1 binaries that no job
   # ever loaded). Every platform gem carries the 4.1 extension now, so the
   # job fails when it is absent, installs the gem on the released Ruby 4.1
-  # and checks that the MRI extension, not the ffi cdylib tier, serves.
-  # The Windows 4.1 legs wait for RubyInstaller 4.1 (logifos-ruby#117).
+  # and checks that the MRI extension, not the ffi cdylib tier, serves. The
+  # Windows legs (logifos-ruby#117) load the 4.1 binary through
+  # smoke-ruby-41.ps1.
   smoke-ruby-41:
     name: Smoke test Ruby 4.1 (x86_64 Linux)
     needs: native
@@ -333,6 +333,46 @@ jobs:
 
       - name: Install the gem on Ruby 4.1 and load the 4.1 binary
         run: bash .github/scripts/smoke-ruby-41.sh
+
+  smoke-ruby-41-windows:
+    name: Smoke test Ruby 4.1 (Windows x64)
+    needs: native
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.1"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cross-gem-x64-mingw-ucrt
+          path: pkg/
+
+      - name: Install the gem on Ruby 4.1 and load the 4.1 binary
+        shell: pwsh
+        run: pwsh .github/scripts/smoke-ruby-41.ps1
+
+  smoke-ruby-41-windows-arm:
+    name: Smoke test Ruby 4.1 (Windows ARM64)
+    needs: native
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.1"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cross-gem-aarch64-mingw-ucrt
+          path: pkg/
+
+      - name: Install the gem on Ruby 4.1 and load the 4.1 binary
+        shell: pwsh
+        run: pwsh .github/scripts/smoke-ruby-41.ps1
 
   source:
     name: Build source gem

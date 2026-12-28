@@ -12,10 +12,10 @@ binds the engine through magnus and hands Ruby the response bytes directly,
 and the portable engine cdylib (`lib/logifos/native/liblogifos`), which the
 ffi-gem tier loads when the extension is absent (TruffleRuby, an MRI whose
 extension did not build). The platform gems carry binaries for Ruby 3.2
-through 4.1 — the Windows x64 gems through 4.0 and the Windows ARM64 gems
-3.4 through 4.0, until magnus compiles against Ruby 4.1 on LLP64 — and keep
-the gemspec's own floor (`>= 3.2.0`): a Ruby newer than the binaries installs
-the platform gem and runs the ffi cdylib tier.
+through 4.1 — the Windows ARM64 gems 3.4 through 4.1 (no Ruby 3.2 or 3.3
+build exists for Windows ARM64) — and keep the gemspec's own floor
+(`>= 3.2.0`): a Ruby newer than the binaries installs the platform gem and
+runs the ffi cdylib tier.
 The source gem compiles the extension on install.
 `Logifos::NativeRuntime.new` picks the extension when it loaded and the cdylib
 otherwise, so a plain install works with no setup:
@@ -274,8 +274,12 @@ rake-compiler-dock's image build does, with the same three 4.1.0 cross-build
 patches as rake-compiler-dock's own 4.1.0 update — PR #226, tracked in #222 —
 whose musl fix types the statx file ids with `uint32_t`/`uint64_t`;
 logifos-ruby#116), and the `smoke-ruby-41`
-jobs install the Linux and macOS gems on the released 4.1 and load the
-extension. The darwin 4.1 cross build compiles rb-sys's two stable-API shims
+jobs install the Linux, macOS and Windows gems on the released 4.1 and load the
+extension (the Windows legs through `smoke-ruby-41.ps1`). The Windows 4.1 gems
+ride a vendored magnus 0.9.4 carrying the upstream LLP64 fix for Ruby 4.1
+(`vendor/magnus`: matsadler/magnus b3a19f5d, "use rb_len_t for windows
+compatibility on Ruby 4.1"; logifos-ruby#117). The darwin 4.1 cross build
+compiles rb-sys's two stable-API shims
 itself (`ext/logifos_native/build.rs`: rb-sys-dock's `runas` resets the
 container environment, so rb-sys's own shim object comes out of the host
 compiler and ld64 ignores it). There

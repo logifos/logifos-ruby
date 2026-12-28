@@ -38,16 +38,6 @@ mapfile -t hosts < <(ls "$RCD/ruby")
 host="${hosts[0]}"
 install="$RCD/ruby/$host/ruby-$VERSION"
 
-# The Windows gems stay at 3.2-4.0: magnus 0.9.4 does not compile against
-# Ruby 4.1's rb_len_t signatures on LLP64 (logifos-ruby#117); the workflow
-# leaves 4.1.0 out of RUBY_CC_VERSION there too.
-case "$host" in
-  *w64-mingw32)
-    echo "Ruby $VERSION cross build skipped for $host: magnus 0.9.4 has no Ruby 4.1 support on LLP64 (logifos-ruby#117)"
-    exit 0
-    ;;
-esac
-
 if find "$install" -name rbconfig.rb 2>/dev/null | grep -q .; then
   echo "Ruby $VERSION cross build present for $host"
   exit 0
