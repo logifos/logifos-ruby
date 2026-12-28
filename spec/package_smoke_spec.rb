@@ -26,6 +26,27 @@ RSpec.describe "the installed gem" do
     vendor/moxml/src/lexical.rs vendor/moxml/src/lib.rs
     vendor/moxml/src/strict_admission.rs vendor/moxml/src/wasmface.rs
     vendor/moxml/src/wildcard.rs vendor/moxml/src/xsd_regex.rs
+    vendor/magnus/CHANGELOG.md vendor/magnus/Cargo.toml vendor/magnus/LICENSE
+    vendor/magnus/README.md vendor/magnus/build.rs
+    vendor/magnus/src/api.rs vendor/magnus/src/block.rs vendor/magnus/src/class.rs
+    vendor/magnus/src/debug.rs vendor/magnus/src/embed.rs vendor/magnus/src/encoding.rs
+    vendor/magnus/src/enumerator.rs vendor/magnus/src/error.rs
+    vendor/magnus/src/exception.rs vendor/magnus/src/fiber.rs vendor/magnus/src/float.rs
+    vendor/magnus/src/gc.rs vendor/magnus/src/integer.rs vendor/magnus/src/into_value.rs
+    vendor/magnus/src/io.rs vendor/magnus/src/lib.rs vendor/magnus/src/macros.rs
+    vendor/magnus/src/method.rs vendor/magnus/src/module.rs vendor/magnus/src/mutex.rs
+    vendor/magnus/src/numeric.rs vendor/magnus/src/object.rs vendor/magnus/src/process.rs
+    vendor/magnus/src/r_array.rs vendor/magnus/src/r_bignum.rs
+    vendor/magnus/src/r_complex.rs vendor/magnus/src/r_file.rs
+    vendor/magnus/src/r_float.rs vendor/magnus/src/r_hash.rs vendor/magnus/src/r_match.rs
+    vendor/magnus/src/r_object.rs vendor/magnus/src/r_rational.rs
+    vendor/magnus/src/r_regexp.rs vendor/magnus/src/r_string.rs
+    vendor/magnus/src/r_struct.rs vendor/magnus/src/r_typed_data.rs
+    vendor/magnus/src/range.rs vendor/magnus/src/rb_sys.rs
+    vendor/magnus/src/scan_args.rs vendor/magnus/src/symbol.rs
+    vendor/magnus/src/thread.rs vendor/magnus/src/time.rs
+    vendor/magnus/src/try_convert.rs vendor/magnus/src/typed_data.rs
+    vendor/magnus/src/value.rs vendor/magnus/src/value/flonum.rs
   ].freeze
   LICENSE_SHA256 =
     "2d0f8a412f45f64d0e2bba4f9592907371613f219fe01f2e7a88c0381a672d07"
