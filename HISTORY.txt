@@ -188,3 +188,11 @@ project's explicit-input SVG-to-PNG renderer).
 * The dev/test Gemfile carries svgpng so the conversion specs run wherever
   its native package is installed; a platform without one raises
   `Svgpng::UnsupportedPlatformError`.
+
+== Logifos 0.1.47
+
+The render configuration accepts the engine's `profile` preset
+(logifos-ruby#129): `profile: "mathjax"` lays a formula out with MathJax 4's
+TeX rules (logifos-rs#284), where the design names no value of its own. The
+engine pin moves to logifos-rs `dfe5ab63` (crates 0.1.4), the release that
+carries the preset.

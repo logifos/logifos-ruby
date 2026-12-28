@@ -95,6 +95,13 @@ RSpec.describe Logifos::Config do
     end
   end
 
+  describe "the profile preset" do
+    it "accepts the mathjax profile and carries it verbatim" do
+      config = described_class.from_hash(profile: "mathjax")
+      expect(config.to_h).to eq("version" => 1, "profile" => "mathjax")
+    end
+  end
+
   describe "#to_options" do
     it "wraps the design as the render options carry it" do
       config = described_class.from_hash(spacing: { scale: 2.0 })
