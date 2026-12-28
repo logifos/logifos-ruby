@@ -18,7 +18,7 @@ module Logifos
     # the fields that exist, so a typo refuses here instead of travelling.
     KEYS = %w[
       version math_constants typography script_scale_percent
-      script_script_scale_percent spacing structures canvas alt_text
+      script_script_scale_percent spacing structures canvas alt_text profile
     ].freeze
 
     attr_reader :design

@@ -2,7 +2,8 @@
 
 logifos-ruby connects Ruby to the bundled logifos Rust engine. Native
 transport, negotiation, MathML parsing and SVG rendering with the fonts of
-each call work through it; PNG output remains unavailable.
+each call work through it; PNG converts from the rendered SVG through the
+optional svgpng gem.
 
 ## Bundled engine
 
@@ -227,7 +228,7 @@ name keeps the font's own value, so an empty file changes nothing. The class
 validates the file format and the closed set of fields (`version`,
 `math_constants`, `typography`, `script_scale_percent`,
 `script_script_scale_percent`, `spacing`, `structures`, `canvas`,
-`alt_text`) and raises
+`alt_text`, `profile`) and raises
 `Logifos::ConfigError` on an unknown field or an unsupported version; the
 engine validates every constant name and value inside, and refuses typed with
 the field's path — `INVALID_REQUEST` at
