@@ -151,3 +151,22 @@ the check a consumer holding an SVG and its receipt runs without an engine
 call. A changed byte returns false. The installed-gem smoke verifies its
 rendered document and refuses a changed one; the engine pin moves to the
 main the release ships.
+
+== Logifos 0.1.45
+
+Ruby 4.1 on Windows (#117): the Windows x64 and ARM64 gems carry the MRI
+extension for Ruby 4.1 like every other platform.
+
+* magnus 0.9.4 is vendored (`vendor/magnus`) with the upstream Ruby 4.1 fix
+  for LLP64 targets (matsadler/magnus b3a19f5d, "use rb_len_t for windows
+  compatibility on Ruby 4.1"): the length and index arguments to Ruby's C
+  API are typed `rb_len_t`, `c_long` below 4.1.
+* The cross-gem train builds 4.1.0 for every platform including mingw
+  (`RUBY_CC_VERSION` is the full set everywhere; the pre-script no longer
+  skips the mingw hosts).
+* `assert_bundled_engine.rb` requires the 4.1 binary on the Windows gems
+  (x64: 3.2-4.1; ARM64: 3.4-4.1), and new `smoke-ruby-41-windows` /
+  `smoke-ruby-41-windows-arm` jobs install the gem on RubyInstaller 4.1.0
+  and load the 4.1 extension through `smoke-ruby-41.ps1`.
+* The CI matrix gains the windows-2025 Ruby 4.1 leg (the extension compiles
+  natively on Windows 4.1).
