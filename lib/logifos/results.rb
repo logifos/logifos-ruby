@@ -3,6 +3,7 @@
 require "digest"
 
 require_relative "errors"
+require_relative "png"
 require_relative "ractor_support"
 
 module Logifos
@@ -277,6 +278,13 @@ module Logifos
 
     def to_s
       svg
+    end
+
+    # Converts this render to PNG through the svgpng gem (claricle); see
+    # Logifos::Png. `profile` is svgpng's profile (:width, :height, :scale,
+    # :background).
+    def to_png(profile: {})
+      Png.render(svg, profile: profile)
     end
   end
 

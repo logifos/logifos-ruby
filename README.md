@@ -234,6 +234,34 @@ the field's path — `INVALID_REQUEST` at
 `/options/design/math_constants/<name>` for a name it does not know. Pass
 either `config:` or `options[:design]`, never both.
 
+## PNG output
+
+The engine emits SVG (`format: :svg`); a PNG request is refused
+`UNSUPPORTED_OUTPUT` by the engine's contract. A rendered document converts
+to PNG through the `svgpng` gem (github.com/claricle/svgpng), the explicit-input
+SVG-to-PNG renderer. The gem is optional — add it to your bundle to use the
+conversion:
+
+```ruby
+result = runtime.render_mathml(mathml, fonts: fonts)
+png = result.to_png              # a Logifos::PngResult
+File.binwrite("formula.png", png.png)
+png.width  # => the viewport in CSS pixels
+```
+
+`Logifos::Png.render(svg, profile: {})` converts any SVG document (bytes or
+String) and returns `Logifos::PngResult` with `png` (binary String), `width`
+and `height`; `Logifos::SvgResult#to_png(profile: {})` is the same conversion
+on a render result. Without `svgpng` the call raises
+`Logifos::MissingDependencyError`. `profile` is svgpng's profile: `:width` and
+`:height` in pixels (each up to 32768, 64,000,000 pixels in total), a
+decimal-string `:scale` such as `"4"` (the layout is 18 px/em, so `"4"` renders
+at the 72 px/em the reference receipts rasterize at), or a `:background`
+colour. A logifos SVG carries glyph outlines as paths and no text, so no font
+input is needed; the caller's font bytes therefore do not travel to svgpng.
+The conversion calls `require "svgpng"` on first use and is not usable inside
+a non-main Ractor.
+
 ## Development and focused checks
 
 ```sh
