@@ -170,3 +170,21 @@ extension for Ruby 4.1 like every other platform.
   and load the 4.1 extension through `smoke-ruby-41.ps1`.
 * The CI matrix gains the windows-2025 Ruby 4.1 leg (the extension compiles
   natively on Windows 4.1).
+
+== Logifos 0.1.46
+
+PNG output through svgpng (logifos-ruby#128): a rendered document converts
+to PNG through the `svgpng` gem (github.com/claricle/svgpng, the claricle
+project's explicit-input SVG-to-PNG renderer).
+
+* `Logifos::SvgResult#to_png(profile: {})` and `Logifos::Png.render(svg,
+  profile: {})` return a `Logifos::PngResult` with `png` (binary String),
+  `width` and `height`. `profile` is svgpng's profile (`:width`, `:height`,
+  `:scale` as a decimal String, `:background`). The engine still emits SVG
+  only: a PNG `format:` request is the engine's `UNSUPPORTED_OUTPUT`.
+* `svgpng` is an optional dependency: `require "svgpng"` is lazy and an
+  absent gem raises `Logifos::MissingDependencyError`. A logifos SVG carries
+  path outlines only, so the conversion needs no font input.
+* The dev/test Gemfile carries svgpng so the conversion specs run wherever
+  its native package is installed; a platform without one raises
+  `Svgpng::UnsupportedPlatformError`.

@@ -13,8 +13,8 @@ RSpec.describe "the library files require on their own" do
   end
 
   %w[logifos logifos/batch logifos/config logifos/context logifos/errors logifos/native
-     logifos/native_library logifos/native_runtime logifos/ractor_support logifos/response
-     logifos/results logifos/version].each do |feature|
+     logifos/native_library logifos/native_runtime logifos/png logifos/ractor_support
+     logifos/response logifos/results logifos/version].each do |feature|
     it "loads #{feature} in a cold process" do
       _, stderr, status = cold_require(feature)
 

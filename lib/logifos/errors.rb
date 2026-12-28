@@ -11,6 +11,10 @@ module Logifos
   # The explicitly requested library could not be loaded.
   class LibraryError < Error; end
 
+  # An optional gem a feature needs is not installed (PNG conversion needs
+  # the svgpng gem).
+  class MissingDependencyError < Error; end
+
   # The library does not support the required wire versions or features.
   class CompatibilityError < LibraryError; end
 
