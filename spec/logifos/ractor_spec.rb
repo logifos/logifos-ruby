@@ -98,6 +98,9 @@ RSpec.describe "Logifos with Ruby Ractors", :aggregate_failures, if: RACTOR_SPEC
 
   def design_path(content)
     file = Tempfile.new(["logifos-design", ".yml"])
+    # Keep the Tempfile referenced: if GC collects it, its finalizer unlinks
+    # the file before the worker Ractor opens the path.
+    (@design_files ||= []) << file
     file.write(content)
     file.close
     file.path
