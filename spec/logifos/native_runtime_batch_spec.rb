@@ -207,6 +207,41 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
     end
   end
 
+  def mathjax_config
+    Logifos::Config.from_hash(profile: "mathjax")
+  end
+
+  def mathjax_parse_reply
+    reply_hex({ "model" => { "class" => "Math::Formula", "fields" => {} },
+                "formula_contract" => contract })
+  end
+
+  def expect_mathjax_design_requests
+    parse_request, render_request = sent_requests
+    expect(parse_request["options"]).to eq({ "design" => { "version" => 1, "profile" => "mathjax" } })
+    expect(render_request["options"]["design"]).to eq({ "version" => 1, "profile" => "mathjax" })
+  end
+
+  def mathjax_script
+    "<math><msup><mi>x</mi><mn>2</mn></msup></math>"
+  end
+
+  it "passes the design block (the mathjax profile) to the batch parse and render" do
+    fixture.control(responses_hex: notation_responses) do
+      expect(runtime.render_many([mathjax_script], fonts: fonts, config: mathjax_config).map(&:ok?))
+        .to eq([true])
+      expect_mathjax_design_requests
+    end
+  end
+
+  it "passes the resolved options to render_mathml's parse and render" do
+    responses = [mathjax_parse_reply, reply_hex(rendered("<svg/>"))].join(";")
+    fixture.control(responses_hex: responses) do
+      expect(runtime.render_mathml(mathjax_script, fonts: fonts, config: mathjax_config)).to be_a(Logifos::SvgResult)
+      expect_mathjax_design_requests
+    end
+  end
+
   it "sends nothing for an empty source list" do
     fixture.control do
       expect(runtime.render_many([], fonts: [])).to eq([])

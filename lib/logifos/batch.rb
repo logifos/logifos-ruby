@@ -24,14 +24,26 @@ module Logifos
     # is retried per source.
     # rubocop:disable-next Metrics/ParameterLists
     def render_many(sources, fonts:, format: :svg, options: {}, config: nil, notation: :mathml)
-      rendering = render_options(Config.resolve(options, config), fonts)
-      parse_options = options.key?(:limits) ? { limits: options[:limits] } : {}
+      resolved = Config.resolve(options, config)
+      parsing = parse_options_for(resolved, options)
+      rendering = render_options(resolved, fonts)
       sources.each_slice(RENDER_MANY_CHUNK).flat_map do |chunk|
-        chunk_outcomes(chunk, notation.to_s, format.to_s, parse_options, rendering)
+        chunk_outcomes(chunk, notation.to_s, format.to_s, parsing, rendering)
       end
     end
 
     private
+
+    # The parse side of the shared options: the limits (parse reads no
+    # fonts) and the design block, so the mathjax profile reads each source
+    # in MathJax's display convention (rs#304).
+    def parse_options_for(resolved, options)
+      parse_options = {}
+      parse_options[:limits] = options[:limits] if options.key?(:limits)
+      design = resolved.key?(:design) ? resolved[:design] : resolved["design"]
+      parse_options[:design] = design unless design.nil?
+      parse_options
+    end
 
     def chunk_outcomes(sources, notation, format, parse_options, rendering)
       render_chunk(sources, notation, format, parse_options, rendering)

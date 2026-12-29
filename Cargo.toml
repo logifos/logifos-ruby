@@ -12,13 +12,11 @@ debug = true
 # crates.io — the arm-linux lld fix and the Ruby 4.1 rb_matchext_struct
 # opaque-list exclusion (#741).
 #
-# magnus is vendored: the crates.io 0.9.4 release predates the upstream
-# Ruby 4.1 Windows fix (matsadler/magnus b3a19f5d, "use rb_len_t for windows
-# compatibility on Ruby 4.1") and does not compile against Ruby 4.1's
-# rb_len_t signatures on LLP64 (logifos-ruby#117).
+# magnus resolves to crates.io 0.9.5, whose Ruby 4.1 Windows fix
+# ("use rb_len_t for windows compatibility on Ruby 4.1", logifos-ruby#117)
+# replaces the vendored 0.9.4 copy.
 [patch.crates-io]
 rb-sys = { git = "https://github.com/oxidize-rb/rb-sys.git", rev = "abec487794e908039ccefb3744fcb8f464a0b67e" }
-magnus = { path = "vendor/magnus" }
 
 # Security patch (mirrors logifos-rs vendor/moxml): plurimath-rs 0.1.1 pins
 # moxml 0.1.9, which requires quick-xml 0.36 (RUSTSEC-2026-0194/-0195); the

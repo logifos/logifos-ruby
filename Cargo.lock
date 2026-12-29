@@ -441,8 +441,8 @@ dependencies = [
 
 [[package]]
 name = "logifos"
-version = "0.1.4"
-source = "git+https://github.com/logifos/logifos-rs?rev=dfe5ab630aaad4b5b035570150a18b8f41db7dd9#dfe5ab630aaad4b5b035570150a18b8f41db7dd9"
+version = "0.1.9"
+source = "git+https://github.com/logifos/logifos-rs?rev=d7f156ad8a0df2ecaf6fae8b9cda23ee28aceda7#d7f156ad8a0df2ecaf6fae8b9cda23ee28aceda7"
 dependencies = [
  "base64",
  "logifos-json",
@@ -457,8 +457,8 @@ dependencies = [
 
 [[package]]
 name = "logifos-ffi"
-version = "0.1.4"
-source = "git+https://github.com/logifos/logifos-rs?rev=dfe5ab630aaad4b5b035570150a18b8f41db7dd9#dfe5ab630aaad4b5b035570150a18b8f41db7dd9"
+version = "0.1.9"
+source = "git+https://github.com/logifos/logifos-rs?rev=d7f156ad8a0df2ecaf6fae8b9cda23ee28aceda7#d7f156ad8a0df2ecaf6fae8b9cda23ee28aceda7"
 dependencies = [
  "logifos",
  "magnus",
@@ -466,8 +466,8 @@ dependencies = [
 
 [[package]]
 name = "logifos-json"
-version = "0.1.4"
-source = "git+https://github.com/logifos/logifos-rs?rev=dfe5ab630aaad4b5b035570150a18b8f41db7dd9#dfe5ab630aaad4b5b035570150a18b8f41db7dd9"
+version = "0.1.9"
+source = "git+https://github.com/logifos/logifos-rs?rev=d7f156ad8a0df2ecaf6fae8b9cda23ee28aceda7#d7f156ad8a0df2ecaf6fae8b9cda23ee28aceda7"
 dependencies = [
  "serde",
  "serde_json",
@@ -475,8 +475,8 @@ dependencies = [
 
 [[package]]
 name = "logifos-layout"
-version = "0.1.4"
-source = "git+https://github.com/logifos/logifos-rs?rev=dfe5ab630aaad4b5b035570150a18b8f41db7dd9#dfe5ab630aaad4b5b035570150a18b8f41db7dd9"
+version = "0.1.9"
+source = "git+https://github.com/logifos/logifos-rs?rev=d7f156ad8a0df2ecaf6fae8b9cda23ee28aceda7#d7f156ad8a0df2ecaf6fae8b9cda23ee28aceda7"
 dependencies = [
  "fontisan",
  "logifos-model",
@@ -485,8 +485,8 @@ dependencies = [
 
 [[package]]
 name = "logifos-model"
-version = "0.1.4"
-source = "git+https://github.com/logifos/logifos-rs?rev=dfe5ab630aaad4b5b035570150a18b8f41db7dd9#dfe5ab630aaad4b5b035570150a18b8f41db7dd9"
+version = "0.1.9"
+source = "git+https://github.com/logifos/logifos-rs?rev=d7f156ad8a0df2ecaf6fae8b9cda23ee28aceda7#d7f156ad8a0df2ecaf6fae8b9cda23ee28aceda7"
 dependencies = [
  "logifos-json",
  "serde_json",
@@ -494,8 +494,8 @@ dependencies = [
 
 [[package]]
 name = "logifos-svg"
-version = "0.1.4"
-source = "git+https://github.com/logifos/logifos-rs?rev=dfe5ab630aaad4b5b035570150a18b8f41db7dd9#dfe5ab630aaad4b5b035570150a18b8f41db7dd9"
+version = "0.1.9"
+source = "git+https://github.com/logifos/logifos-rs?rev=d7f156ad8a0df2ecaf6fae8b9cda23ee28aceda7#d7f156ad8a0df2ecaf6fae8b9cda23ee28aceda7"
 dependencies = [
  "logifos-layout",
 ]
@@ -530,7 +530,9 @@ dependencies = [
 
 [[package]]
 name = "magnus"
-version = "0.9.4"
+version = "0.9.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f5cb4c6226d714965aed0d021568f881258209b3002ee86a4ef362aebb0518e0"
 dependencies = [
  "magnus-macros",
  "rb-sys",

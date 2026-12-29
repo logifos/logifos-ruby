@@ -196,3 +196,16 @@ The render configuration accepts the engine's `profile` preset
 TeX rules (logifos-rs#284), where the design names no value of its own. The
 engine pin moves to logifos-rs `dfe5ab63` (crates 0.1.4), the release that
 carries the preset.
+
+== Logifos 0.1.48
+
+`render_mathml`, `render_latex` and `render_many` pass the resolved options —
+the design (including `profile: "mathjax"`) and the limits — to the engine's
+parse, so a MathML source is read in MathJax's display convention
+(logifos-rs#304): inline unless the root asks for `display="block"` /
+`displaystyle="true"`. The engine pin moves to logifos-rs `d7f156ad`
+(crates 0.1.9), the release that carries the MathJax profile's radical
+geometry, fraction-rule inset and prime-style scripts (logifos-rs#297).
+The extension builds with magnus 0.9.5 from crates.io, whose Ruby 4.1 Windows
+fix ("use rb_len_t for windows compatibility on Ruby 4.1") supersedes the
+vendored 0.9.4 copy; `vendor/magnus` is gone (logifos-ruby#117).

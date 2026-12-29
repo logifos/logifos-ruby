@@ -305,9 +305,9 @@ whose musl fix types the statx file ids with `uint32_t`/`uint64_t`;
 logifos-ruby#116), and the `smoke-ruby-41`
 jobs install the Linux, macOS and Windows gems on the released 4.1 and load the
 extension (the Windows legs through `smoke-ruby-41.ps1`). The Windows 4.1 gems
-ride a vendored magnus 0.9.4 carrying the upstream LLP64 fix for Ruby 4.1
-(`vendor/magnus`: matsadler/magnus b3a19f5d, "use rb_len_t for windows
-compatibility on Ruby 4.1"; logifos-ruby#117). The darwin 4.1 cross build
+build with magnus 0.9.5 from crates.io, whose Ruby 4.1 Windows fix
+("use rb_len_t for windows compatibility on Ruby 4.1", matsadler/magnus
+b3a19f5d; logifos-ruby#117) supersedes the vendored 0.9.4 copy. The darwin 4.1 cross build
 compiles rb-sys's two stable-API shims
 itself (`ext/logifos_native/build.rs`: rb-sys-dock's `runas` resets the
 container environment, so rb-sys's own shim object comes out of the host
