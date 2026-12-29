@@ -73,6 +73,31 @@ RSpec.describe Logifos::NativeRuntime, :aggregate_failures do
     expect(result.svg).to include("<svg", "<desc>")
   end
 
+  def mathjax_script_renders(runtime, config)
+    [
+      "<math><msup><mi>x</mi><mn>2</mn></msup></math>",
+      '<math displaystyle="false"><msup><mi>x</mi><mn>2</mn></msup></math>',
+      '<math displaystyle="true"><msup><mi>x</mi><mn>2</mn></msup></math>'
+    ].map { |source| runtime.render_mathml(source, fonts: stix_fonts, config: config) }
+  end
+
+  it "reads a source in MathJax's display convention under the mathjax profile" do
+    runtime = described_class.new(library_path: library_path)
+    inline, explicit, shown = mathjax_script_renders(runtime, Logifos::Config.from_hash(profile: "mathjax"))
+
+    expect(inline.svg).to eq(explicit.svg)
+    expect(inline.svg).not_to eq(shown.svg)
+  end
+
+  it "keeps the render options (fonts, fallback_order) off the parse" do
+    runtime = described_class.new(library_path: library_path)
+    options = { fallback_order: %w[stix cambria] }
+    result = runtime.render_mathml("<math><mi>x</mi></math>", fonts: two_fonts, options: options)
+
+    expect(result.svg).to include("<svg", "viewBox")
+    expect(result.receipt.fonts.map(&:id)).to eq(%w[stix cambria])
+  end
+
   it "raises the typed core refusal when the MathML is invalid" do
     runtime = described_class.new(library_path: library_path)
     fonts = [described_class.font(id: "stix", bytes: File.binread(font_path))]

@@ -80,12 +80,13 @@ module Logifos
     # contract returned by the parse — the engine's own — is the contract the
     # render asserts, so caller and artifact always agree.
     def render_mathml(mathml, fonts:, format: :svg, options: {}, config: nil)
-      parsed = parse(mathml)
+      resolved = Config.resolve(options, config)
+      parsed = parse(mathml, options: parse_options_for(resolved, options))
       render(
         parsed.model,
         formula_contract: parsed.formula_contract,
         format: format,
-        options: render_options(Config.resolve(options, config), fonts)
+        options: render_options(resolved, fonts)
       )
     end
 
@@ -93,12 +94,13 @@ module Logifos
     # through plurimath's boundary, then renders the model under the contract
     # the parse returned with the caller's fonts.
     def render_latex(latex, fonts:, format: :svg, options: {}, config: nil)
-      parsed = parse_latex(latex)
+      resolved = Config.resolve(options, config)
+      parsed = parse_latex(latex, options: parse_options_for(resolved, options))
       render(
         parsed.model,
         formula_contract: parsed.formula_contract,
         format: format,
-        options: render_options(Config.resolve(options, config), fonts)
+        options: render_options(resolved, fonts)
       )
     end
 
