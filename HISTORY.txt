@@ -209,3 +209,11 @@ geometry, fraction-rule inset and prime-style scripts (logifos-rs#297).
 The extension builds with magnus 0.9.5 from crates.io, whose Ruby 4.1 Windows
 fix ("use rb_len_t for windows compatibility on Ruby 4.1") supersedes the
 vendored 0.9.4 copy; `vendor/magnus` is gone (logifos-ruby#117).
+
+== Logifos 0.1.49
+
+The engine pin moves to logifos-rs `76498931` (crates 0.1.11), the release
+that carries the MathJax profile's accents and over/under script geometry,
+table geometry, SVG numbers rounded to thousandths, the menclose notation
+table and extenders (logifos-rs#300, #299, #316, #301), and the root viewBox
+at the laid-out metrics box (logifos-rs#324).
