@@ -217,3 +217,11 @@ that carries the MathJax profile's accents and over/under script geometry,
 table geometry, SVG numbers rounded to thousandths, the menclose notation
 table and extenders (logifos-rs#300, #299, #316, #301), and the root viewBox
 at the laid-out metrics box (logifos-rs#324).
+
+== Logifos 0.1.50
+
+The engine pin moves to logifos-rs `98a77b9f` (crates 0.1.13), the release
+that carries the MathJax profile's mpadded extent resolution and placement
+(logifos-rs#301), literal-text `mtext` with its mathvariant reaching the
+glyph (logifos-rs#334), the plurimath 0.1.9 conversion boundary
+(logifos-rs#326) and the 0.1.12 conformance receipt tooling.
