@@ -232,3 +232,9 @@ The engine pin moves to logifos-rs `9e092d8b` (crates 0.1.14), the release
 that moves the conversion boundary to plurimath 0.1.10: the MathML reader
 applies `mathvariant` to `<mtext>`, `<mn>` and `<ms>` tokens
 (plurimath-rs#100), so those documents render their variant glyphs.
+
+== Logifos 0.1.52
+
+The engine pin moves to logifos-rs `8654ae58` (crates 0.1.15), the release
+that applies the mathjax profile's display convention to nested rows and
+honors a nested `<mstyle displaystyle>` (logifos-rs#346).
