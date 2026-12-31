@@ -225,3 +225,10 @@ that carries the MathJax profile's mpadded extent resolution and placement
 (logifos-rs#301), literal-text `mtext` with its mathvariant reaching the
 glyph (logifos-rs#334), the plurimath 0.1.9 conversion boundary
 (logifos-rs#326) and the 0.1.12 conformance receipt tooling.
+
+== Logifos 0.1.51
+
+The engine pin moves to logifos-rs `9e092d8b` (crates 0.1.14), the release
+that moves the conversion boundary to plurimath 0.1.10: the MathML reader
+applies `mathvariant` to `<mtext>`, `<mn>` and `<ms>` tokens
+(plurimath-rs#100), so those documents render their variant glyphs.
