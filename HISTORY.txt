@@ -238,3 +238,9 @@ applies `mathvariant` to `<mtext>`, `<mn>` and `<ms>` tokens
 The engine pin moves to logifos-rs `8654ae58` (crates 0.1.15), the release
 that applies the mathjax profile's display convention to nested rows and
 honors a nested `<mstyle displaystyle>` (logifos-rs#346).
+
+== Logifos 0.1.53
+
+The engine pin moves to logifos-rs `5b02270a` (crates 0.1.16), the release
+that moves the conversion boundary to plurimath 0.1.11: the MathML reader
+keeps the `<mfenced>` default comma separator (plurimath-rs#101).
