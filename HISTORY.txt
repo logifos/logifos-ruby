@@ -298,3 +298,9 @@ rgb()/rgba() colour decode (rs#402).
 
 The engine pin moves to logifos-rs `20b92921` (crates 0.1.25): the mfenced
 attribute defaults, fence classes and spacing (rs#393).
+
+== Logifos 0.1.63
+
+The engine pin moves to logifos-rs `b6d06601` (crates 0.1.26): the MathJax
+profile script and fraction residuals (rs#360) and the long `mo` spelling
+fix returning the six webkit-mathml documents (rs#408).
