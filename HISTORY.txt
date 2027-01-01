@@ -269,3 +269,8 @@ identifier class (rs#357).
 The engine pin moves to logifos-rs `b121c4fb` (crates 0.1.20): the mtable
 attributes and row-relative cells (rs#358) and the menclose/mpadded/mphantom
 residuals (rs#361).
+
+== Logifos 0.1.58
+
+The engine pin moves to logifos-rs `272f65f4` (crates 0.1.21): the operator
+dictionary, fenced-row Inner class and token spacing (rs#359).
