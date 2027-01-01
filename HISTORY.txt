@@ -287,3 +287,9 @@ The engine pin moves to logifos-rs `46aa2a3d` (crates 0.1.23): the
 conversion boundary moves to plurimath 0.1.13 (presentation attributes and
 CSS style declarations; plurimath-rs#108, #109) and line breaking for
 inline math plus the display-overflow policies land (rs#286, rs#362).
+
+== Logifos 0.1.61
+
+The engine pin moves to logifos-rs `4c0e9edb` (crates 0.1.24): the token
+identity, authored spacing and variant residuals (rs#359) and the
+rgb()/rgba() colour decode (rs#402).
