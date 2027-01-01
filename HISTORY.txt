@@ -293,3 +293,8 @@ inline math plus the display-overflow policies land (rs#286, rs#362).
 The engine pin moves to logifos-rs `4c0e9edb` (crates 0.1.24): the token
 identity, authored spacing and variant residuals (rs#359) and the
 rgb()/rgba() colour decode (rs#402).
+
+== Logifos 0.1.62
+
+The engine pin moves to logifos-rs `20b92921` (crates 0.1.25): the mfenced
+attribute defaults, fence classes and spacing (rs#393).
