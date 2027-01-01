@@ -304,3 +304,10 @@ attribute defaults, fence classes and spacing (rs#393).
 The engine pin moves to logifos-rs `b6d06601` (crates 0.1.26): the MathJax
 profile script and fraction residuals (rs#360) and the long `mo` spelling
 fix returning the six webkit-mathml documents (rs#408).
+
+== Logifos 0.1.64
+
+The engine pin moves to logifos-rs `cd00f446` (crates 0.1.27): the
+conversion boundary moves to plurimath 0.1.14, adding the Typst reader and
+`format: "typst"` at the parse op (plurimath-rs#112; asciiunits 0.1.6,
+unitsml-rs 0.1.6, unitsdb-rs 0.1.4).
