@@ -263,3 +263,9 @@ The engine pin moves to logifos-rs `78ef97fd` (crates 0.1.19): the
 mathjax-profile style presentation hints (visibility, mathsize; rs#314),
 the accent/limit/stretchy placement rules (rs#360) and the inline integral
 identifier class (rs#357).
+
+== Logifos 0.1.57
+
+The engine pin moves to logifos-rs `b121c4fb` (crates 0.1.20): the mtable
+attributes and row-relative cells (rs#358) and the menclose/mpadded/mphantom
+residuals (rs#361).
