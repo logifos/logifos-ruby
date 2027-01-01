@@ -274,3 +274,9 @@ residuals (rs#361).
 
 The engine pin moves to logifos-rs `272f65f4` (crates 0.1.21): the operator
 dictionary, fenced-row Inner class and token spacing (rs#359).
+
+== Logifos 0.1.59
+
+The engine pin moves to logifos-rs `106e0024` (crates 0.1.22): the
+integral/sum script and limit placement (rs#313), the merror recovery box
+(rs#315) and the ClearSpeak/Euro Braille narration (rs#364).
