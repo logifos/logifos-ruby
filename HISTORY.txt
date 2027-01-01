@@ -256,3 +256,10 @@ keeps a plain `<mspace>` with its extents (plurimath-rs#106).
 The engine pin moves to logifos-rs `8b7f50dd` (crates 0.1.18): the wire
 decode accepts the CSS Color 4 named colours and MathJax's zero extent for
 a non-length `<mspace>` spelling (rs#369).
+
+== Logifos 0.1.56
+
+The engine pin moves to logifos-rs `78ef97fd` (crates 0.1.19): the
+mathjax-profile style presentation hints (visibility, mathsize; rs#314),
+the accent/limit/stretchy placement rules (rs#360) and the inline integral
+identifier class (rs#357).
