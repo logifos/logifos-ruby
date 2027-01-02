@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3.4"
+          ruby-version: "4.1"
       - name: Install published gem into a sandbox
         run: |
           # The release commit's version: install exactly it, and wait out the
