@@ -311,3 +311,9 @@ The engine pin moves to logifos-rs `cd00f446` (crates 0.1.27): the
 conversion boundary moves to plurimath 0.1.14, adding the Typst reader and
 `format: "typst"` at the parse op (plurimath-rs#112; asciiunits 0.1.6,
 unitsml-rs 0.1.6, unitsdb-rs 0.1.4).
+
+== Logifos 0.1.65
+
+The engine pin moves to logifos-rs `5637c3ed` (crates 0.1.28): the MathJax
+profile's row classes, fence stretch limits and line boxes, and the formula
+wire's explicit symbol marker, `minsize` hint and Log script placement.
