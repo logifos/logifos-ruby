@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Linux x86_64 (cache only on 3.4)
+          # Linux x86_64 (cache only on 4.1)
           - os: ubuntu-22.04
             ruby: "3.2"
             cargo-cache: "false"
@@ -39,49 +39,50 @@ jobs:
             cargo-cache: "false"
           - os: ubuntu-22.04
             ruby: "3.4"
-            cargo-cache: true
+            cargo-cache: "false"
           - os: ubuntu-22.04
             ruby: "4.0"
             cargo-cache: "false"
           - os: ubuntu-22.04
+            ruby: "4.1"
+            cargo-cache: true
+
+          # Linux ARM64 (no cargo cache: the setup action's cargo-binstall
+          # has no aarch64-unknown-linux-musl entry on the ARM runner)
+          - os: ubuntu-22.04-arm
+            ruby: "3.2"
+            cargo-cache: "false"
+          - os: ubuntu-22.04-arm
+            ruby: "3.3"
+            cargo-cache: "false"
+          - os: ubuntu-22.04-arm
+            ruby: "3.4"
+            cargo-cache: "false"
+          - os: ubuntu-22.04-arm
+            ruby: "4.0"
+            cargo-cache: "false"
+          - os: ubuntu-22.04-arm
             ruby: "4.1"
             cargo-cache: "false"
 
-          # Linux ARM64
-          - os: ubuntu-22.04-arm
+          # macOS Intel (cache only on 4.1)
+          - os: macos-15-intel
             ruby: "3.2"
             cargo-cache: "false"
-          - os: ubuntu-22.04-arm
+          - os: macos-15-intel
             ruby: "3.3"
             cargo-cache: "false"
-          - os: ubuntu-22.04-arm
+          - os: macos-15-intel
             ruby: "3.4"
             cargo-cache: "false"
-          - os: ubuntu-22.04-arm
+          - os: macos-15-intel
             ruby: "4.0"
             cargo-cache: "false"
-          - os: ubuntu-22.04-arm
+          - os: macos-15-intel
             ruby: "4.1"
-            cargo-cache: "false"
-
-          # macOS Intel (cache only on 3.4)
-          - os: macos-15-intel
-            ruby: "3.2"
-            cargo-cache: "false"
-          - os: macos-15-intel
-            ruby: "3.3"
-            cargo-cache: "false"
-          - os: macos-15-intel
-            ruby: "3.4"
             cargo-cache: true
-          - os: macos-15-intel
-            ruby: "4.0"
-            cargo-cache: "false"
-          - os: macos-15-intel
-            ruby: "4.1"
-            cargo-cache: "false"
 
-          # macOS Apple Silicon (cache only on 3.4)
+          # macOS Apple Silicon (cache only on 4.1)
           - os: macos-15
             ruby: "3.2"
             cargo-cache: "false"
@@ -90,15 +91,15 @@ jobs:
             cargo-cache: "false"
           - os: macos-15
             ruby: "3.4"
-            cargo-cache: true
+            cargo-cache: "false"
           - os: macos-15
             ruby: "4.0"
             cargo-cache: "false"
           - os: macos-15
             ruby: "4.1"
-            cargo-cache: "false"
+            cargo-cache: true
 
-          # Windows x64 (cache only on 3.4)
+          # Windows x64 (cache only on 4.1)
           - os: windows-2025
             ruby: "3.2"
             cargo-cache: "false"
@@ -107,13 +108,13 @@ jobs:
             cargo-cache: "false"
           - os: windows-2025
             ruby: "3.4"
-            cargo-cache: true
+            cargo-cache: "false"
           - os: windows-2025
             ruby: "4.0"
             cargo-cache: "false"
           - os: windows-2025
             ruby: "4.1"
-            cargo-cache: "false"
+            cargo-cache: true
             # The Ruby 4.1 Windows leg rides RubyInstaller 4.1.0-1 and the
             # vendored magnus Ruby 4.1 fix (logifos-ruby#117).
 
@@ -146,7 +147,7 @@ jobs:
 
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3.4"
+          ruby-version: "4.1"
           bundler-cache: true
 
       - name: Lint ruby
@@ -159,7 +160,7 @@ jobs:
 
       - uses: oxidize-rb/actions/setup-ruby-and-rust@v1
         with:
-          ruby-version: "3.4"
+          ruby-version: "4.1"
           rustup-components: clippy
           cargo-cache: "false"
 
